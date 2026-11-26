@@ -8,9 +8,9 @@ spring:
             readTimeout: 5000
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/hotels_db?createDatabaseIfNotExist=true
-    username: postgres
-    password: root
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/hotels_db}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:root}
     driver-class-name: org.postgresql.Driver
   
   data:

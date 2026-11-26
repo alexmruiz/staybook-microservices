@@ -1,0 +1,43 @@
+services:
+  configserver-service:
+    build:
+      context: ./configserver-service
+      dockerfile: Dockerfile
+    image: staybook-configserver
+    ports:
+      - "8888:8888"
+
+  hotels-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${HOTELS_DB_NAME}
+      POSTGRES_USER: ${HOTELS_DB_USER}
+      POSTGRES_PASSWORD: ${HOTELS_DB_PASSWORD}
+    ports:
+      - "54322:5432"
+    volumes:
+      - hotels-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  
+  hotels-service:
+    build:
+      context: ./hotels-service
+      dockerfile: Dockerfile
+    image: staybook-hotels:local
+    ports:
+      - "8080:8080"
+    environment:
+      CONFIG_SERVER_URL: http://configserver-service:8888
+      SPRING_DATASOURCE_URL: jdbc:postgresql://hotels-db:5432/${HOTELS_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${HOTELS_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${HOTELS_DB_PASSWORD}
+    depends_on:
+      hotels-db:
+        condition: service_healthy
+
+volumes:
+  hotels-postgres-data:
