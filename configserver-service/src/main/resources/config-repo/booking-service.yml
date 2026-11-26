@@ -6,9 +6,9 @@ spring:
     password: ${RABBITMQ_PASSWORD:staybook-dev}
     connection-timeout: 2s
   datasource:
-    url: jdbc:postgresql://localhost:5432/booking_db
-    username: postgres
-    password: root
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/booking_db}
+    username: ${SPRING_DATASOURCE_USERNAME:postgres}
+    password: ${SPRING_DATASOURCE_PASSWORD:root}
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
@@ -38,10 +38,10 @@ springdoc:
     enabled: true
 
 hotels-service:
-  base-url: http://localhost:8080
+  base-url: ${HOTELS_SERVICE_URL:http://localhost:8080}
 
 reviews-service:
-  base-url: http://localhost:8081
+  base-url: ${REVIEWS_SERVICE_URL:http://localhost:8081}
 
 resilience4j:
   circuitbreaker:
