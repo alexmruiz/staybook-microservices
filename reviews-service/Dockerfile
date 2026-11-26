@@ -1,5 +1,5 @@
-FROM openjdk:21-jdk-slim AS build
-
-COPY target/reviews-0.0.1-SNAPSHOT.jar reviews-0.0.1-SNAPSHOT.jar
-
-ENTRYPOINT ["java","-jar","/reviews-0.0.1-SNAPSHOT.jar"]
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY target/reviews-0.0.1-SNAPSHOT.jar app.jar
+EXPOSE 8081
+ENTRYPOINT ["java", "-jar", "app.jar"]

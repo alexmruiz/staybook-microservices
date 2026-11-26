@@ -53,7 +53,7 @@ springdoc:
 
 reviews:
   service:
-    url: http://localhost:8081
+    url: ${REVIEWS_SERVICE_URL:http://localhost:8081}
 
 resilience4j:
   circuitbreaker:
