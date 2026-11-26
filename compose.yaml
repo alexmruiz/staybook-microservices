@@ -36,6 +36,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ${HOTELS_DB_USER}
       SPRING_DATASOURCE_PASSWORD: ${HOTELS_DB_PASSWORD}
       REVIEWS_SERVICE_URL: http://reviews-service:8081
+      JWT_SECRET: ${JWT_SECRET}
     depends_on:
       hotels-db:
         condition: service_healthy
@@ -122,10 +123,64 @@ services:
       RABBITMQ_PORT: "5672"
       RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
     depends_on:
       booking-db:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+
+  auth-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${AUTH_DB_NAME}
+      POSTGRES_USER: ${AUTH_DB_USER}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
+    ports:
+      - "54325:5432"
+    volumes:
+      - auth-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    image: staybook-auth:local
+    ports:
+      - "8083:8083"
+    environment:
+      CONFIG_SERVER_URL: http://configserver-service:8888
+      SPRING_DATASOURCE_URL: jdbc:postgresql://auth-db:5432/${AUTH_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${AUTH_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${AUTH_DB_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      auth-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
 volumes:
@@ -133,3 +188,4 @@ volumes:
   reviews-postgres-data:
   booking-postgres-data:
   rabbitmq-data:
+  auth-postgres-data:
