@@ -227,6 +227,32 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  gateway-service:
+    build:
+      context: ./gateway-service
+      dockerfile: Dockerfile
+    image: staybook-gateway:local
+    ports:
+      - "8090:8090"
+    environment:
+      CONFIG_SERVER_URL: http://configserver-service:8888
+      HOTELS_SERVICE_URL: http://hotels-service:8080
+      BOOKING_SERVICE_URL: http://booking-service:8082
+      REVIEWS_SERVICE_URL: http://reviews-service:8081
+      AUTH_SERVICE_URL: http://auth-service:8083
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      configserver-service:
+        condition: service_started
+      hotels-service:
+        condition: service_started
+      booking-service:
+        condition: service_started
+      reviews-service:
+        condition: service_started
+      auth-service:
+        condition: service_started
+
 volumes:
   hotels-postgres-data:
   reviews-postgres-data:

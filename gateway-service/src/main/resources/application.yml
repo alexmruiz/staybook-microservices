@@ -3,7 +3,7 @@ server:
 
 spring:
   config:
-    import: "optional:configserver:http://localhost:8888"
+    import: "optional:configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
   application:
     name: gateway-service
   cloud:
@@ -12,21 +12,21 @@ spring:
         webflux:
           routes:
             - id: hotels-service
-              uri: http://localhost:8080
+              uri: ${HOTELS_SERVICE_URL:http://localhost:8080}
               predicates:
                 - Path=/api/hotels/**,/api/cities/**,/api/amenities/**
 
             - id: booking-service
-              uri: http://localhost:8082
+              uri: ${BOOKING_SERVICE_URL:http://localhost:8082}
               predicates:
                 - Path=/api/bookings/**,/api/room-availability/**
 
             - id: reviews-service
-              uri: http://localhost:8081
+              uri: ${REVIEWS_SERVICE_URL:http://localhost:8081}
               predicates:
                 - Path=/api/reviews/**
 
             - id: auth-service
-              uri: http://localhost:8083
+              uri: ${AUTH_SERVICE_URL:http://localhost:8083}
               predicates:
                 - Path=/api/auth/**,/api/users/**
