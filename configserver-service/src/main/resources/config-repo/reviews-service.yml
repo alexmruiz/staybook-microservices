@@ -13,10 +13,6 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
     defer-datasource-initialization: true
 
-  #sql:
-    #init:
-      #mode: always
-
   web:
     resources:
       static-locations: classpath:/,classpath:/static/

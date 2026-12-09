@@ -36,7 +36,7 @@ El gateway enruta las rutas de hoteles, reservas, valoraciones y autenticación 
 
 Notifications no tiene una API pública ni una ruta en el Gateway. Booking publica eventos de confirmación y cancelación en RabbitMQ; Notifications consume las claves `booking.confirmed` y `booking.cancelled` desde la cola durable `notifications.booking.events`. Auth publica el evento `auth.verify` después de confirmar el registro, y Notifications lo consume desde `notifications.auth.events` para enviar el correo de verificación. En ambos flujos registra los identificadores procesados en su propia base de datos. Para los avisos de reservas, además obtiene de Auth el correo y el nombre del usuario antes de preparar el correo.
 
-La integración HTTP con Auth tiene actualmente una limitación de seguridad: Notifications envía `X-Internal-Api-Key`, pero Auth protege `/internal/users/{userId}` con JWT y no valida esa cabecera. Por tanto, la consulta interna no queda autorizada con la configuración actual y la integración no funciona de extremo a extremo hasta resolver el mecanismo de autenticación entre servicios. La infraestructura local de RabbitMQ, PostgreSQL de Notifications y Mailpit se define en [infra/docker-compose.yml](../infra/docker-compose.yml).
+La integración HTTP con Auth tiene actualmente una limitación de seguridad: Notifications envía `X-Internal-Api-Key`, pero Auth protege `/internal/users/{userId}` con JWT y no valida esa cabecera. Por tanto, la consulta interna no queda autorizada con la configuración actual y la integración no funciona de extremo a extremo hasta resolver el mecanismo de autenticación entre servicios. La infraestructura local se define en [compose.yaml](../compose.yaml).
 
 ## Servicios y responsabilidades
 
@@ -48,7 +48,7 @@ La integración HTTP con Auth tiene actualmente una limitación de seguridad: No
 | **Auth Service** | Gestiona el registro, la verificación del correo, el inicio de sesión y los perfiles de usuario; solo permite autenticar cuentas verificadas y emite JWT. |
 | **Notifications Service** | Consume eventos de verificación de cuenta y de reserva confirmada o cancelada, registra eventos ya procesados y envía correos SMTP. Mantiene su propia base de datos. |
 | **Gateway Service** | Enruta las solicitudes HTTP entrantes hacia las API de los servicios. |
-| **Config Server** | Ofrece configuración externa basada en los archivos de `config-repo`. La importación del servidor de configuración es opcional en los servicios que la declaran. |
+| **Config Server** | Ofrece configuración externa basada en los archivos de `config-repo`. Auth, Hotels, Booking, Reviews y Gateway lo necesitan al iniciar; Notifications no lo utiliza. |
 
 Las llamadas de Booking a Hotels y Reviews usan clientes HTTP basados en `RestClient`. Hotels consulta Reviews mediante OpenFeign. Notifications consulta el resumen del usuario en Auth mediante OpenFeign; RabbitMQ se usa para los eventos asíncronos de reservas y no sustituye las consultas HTTP que necesitan una respuesta inmediata.
 
@@ -66,7 +66,7 @@ Cada microservicio de dominio mantiene su propia base de datos PostgreSQL:
 
 Las entidades de persistencia pertenecen a su servicio y no se comparten entre microservicios. Notifications no accede a las bases de datos de Booking o Auth. El Gateway y el Config Server no tienen una base de datos de dominio configurada.
 
-En desarrollo local, `auth_db`, `hotels_db`, `booking_db` y `reviews_db` pueden ejecutarse en el PostgreSQL existente del entorno del desarrollador. `notifications_db` se proporciona mediante el Compose de infraestructura y se publica en `localhost:5433` para evitar conflictos con PostgreSQL en `localhost:5432`.
+En desarrollo local, las cinco bases de datos pueden ejecutarse mediante [compose.yaml](../compose.yaml), que las publica en `localhost:54322` (Hotels), `localhost:54323` (Reviews), `localhost:54324` (Booking), `localhost:54325` (Auth) y `localhost:54326` (Notifications). También es posible usar PostgreSQL instalado en el host, siempre que se ajusten las variables de conexión del servicio correspondiente.
 
 ## Puertos locales
 
@@ -82,13 +82,17 @@ En desarrollo local, `auth_db`, `hotels_db`, `booking_db` y `reviews_db` pueden 
 
 ## Infraestructura de mensajería y correo
 
-El Compose de [infraestructura](../infra/docker-compose.yml) define:
+El Compose de [compose.yaml](../compose.yaml) define:
 
 | Componente | Puerto | Propósito |
 |---|---:|---|
 | RabbitMQ | 5672 | Broker AMQP para eventos de Auth y Booking |
 | RabbitMQ Management | 15672 | Panel web |
-| PostgreSQL Notifications | 5433 | Persistencia de Notifications |
+| PostgreSQL Hotels | 54322 | Persistencia de Hotels |
+| PostgreSQL Reviews | 54323 | Persistencia de Reviews |
+| PostgreSQL Booking | 54324 | Persistencia de Booking |
+| PostgreSQL Auth | 54325 | Persistencia de Auth |
+| PostgreSQL Notifications | 54326 | Persistencia de Notifications |
 | Mailpit SMTP | 1025 | Servidor SMTP local |
 | Mailpit Web | 8025 | Visualización de correos |
 
@@ -97,7 +101,7 @@ El remitente se configura con `notifications.mail.from`; el host y puerto SMTP s
 Para iniciar esta infraestructura:
 
 ```bash
-docker compose -f infra/docker-compose.yml up -d
+docker compose up -d rabbitmq notifications-db mailpit
 ```
 
-Los volúmenes `rabbitmq-data` y `notifications-db-data` mantienen los datos aunque se eliminen los contenedores con `docker compose ... down`. `down -v` elimina también esos volúmenes.
+Los volúmenes `rabbitmq-data` y `notifications-postgres-data` mantienen los datos aunque se eliminen los contenedores con `docker compose ... down`. `down -v` elimina también esos volúmenes.

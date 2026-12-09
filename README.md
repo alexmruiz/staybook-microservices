@@ -93,13 +93,15 @@ El detalle de rutas, métodos, autenticación y parámetros está en la [referen
 - JDK 21
 - Maven 3.9 o posterior
 - PostgreSQL para ejecutar localmente los servicios de dominio
-- Docker Engine o Docker Desktop para la infraestructura local de Notifications
+- Docker Engine o Docker Desktop para ejecutar la infraestructura local y, opcionalmente, todo el entorno con Compose
 
 Desde la raíz del repositorio, Maven puede compilar y probar todos los módulos:
 
 ```bash
 mvn -B clean verify
 ```
+
+Como Auth, Hotels, Booking, Reviews y Gateway requieren Config Server al arrancar, mantenlo disponible en `http://localhost:8888` antes de ejecutar pruebas que carguen sus contextos de Spring. Notifications no usa Config Server.
 
 Para trabajar en un módulo concreto:
 
@@ -113,16 +115,18 @@ Añade `-am` si también necesitas que Maven compile los módulos del reactor re
 mvn -pl booking-service -am test
 ```
 
-## Ejecución local
+## Ejecución local para desarrollo
 
-1. Inicia PostgreSQL y crea las bases `auth_db`, `hotels_db`, `booking_db` y `reviews_db`.
-2. Inicia la infraestructura adicional:
+La forma recomendada para desarrollar un microservicio es ejecutar el código Java directamente con Maven y usar Docker Compose para las dependencias externas. Así no es necesario construir una imagen ni se puede ejecutar accidentalmente un JAR antiguo:
+
+1. Crea un `.env` local a partir de las variables necesarias por [compose.yaml](./compose.yaml). No guardes contraseñas ni secretos reales en el repositorio.
+2. Inicia las dependencias que necesites. Por ejemplo, para Auth:
 
    ```bash
-   docker compose -f infra/docker-compose.yml up -d
+   docker compose up -d auth-db rabbitmq redis
    ```
 
-   Este Compose levanta RabbitMQ, PostgreSQL para `notifications_db`, Mailpit y Redis. No levanta todos los servicios de StayBook ni sustituye las bases de datos existentes de los servicios de dominio.
+   Para Booking, añade `booking-db` y, si la funcionalidad llama a otros servicios, inicia también `hotels-db` y `reviews-db`. Las bases de datos publican sus puertos locales en `54322` (Hotels), `54323` (Reviews), `54324` (Booking), `54325` (Auth) y `54326` (Notifications). Redis publica `6380` y RabbitMQ `5672`.
 
 3. Inicia Config Server desde la raíz:
 
@@ -130,21 +134,25 @@ mvn -pl booking-service -am test
    mvn -pl configserver-service spring-boot:run
    ```
 
-4. En terminales separadas, inicia los servicios:
+4. En otra terminal, inicia el microservicio que estés modificando:
 
    ```bash
    mvn -pl auth-service spring-boot:run
-   mvn -pl notifications-service spring-boot:run
-   mvn -pl hotels-service spring-boot:run
-   mvn -pl reviews-service spring-boot:run
-   mvn -pl booking-service spring-boot:run
-   mvn -pl notifications-service spring-boot:run
-   mvn -pl gateway-service spring-boot:run
    ```
 
-Hotels y Reviews importan configuración del Config Server de forma opcional; para el funcionamiento normal, inicia Config Server antes que esos servicios. La configuración específica de cada uno está en `configserver-service/src/main/resources/config-repo/`. Para conectar cada proceso a PostgreSQL, configura `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`; esas variables de entorno pueden sobrescribir la configuración remota. Notifications utiliza por defecto `localhost:5433/notifications_db`, que corresponde al puerto publicado por el Compose. También usa `AUTH_SERVICE_URL` (por defecto `http://localhost:8083`) para consultar Auth y `INTERNAL_API_KEY` para añadir la cabecera `X-Internal-Api-Key`. **Actualmente Auth no valida esa cabecera y exige JWT en la ruta interna; por eso esta llamada de Notifications necesita resolver la autenticación entre servicios antes de funcionar de extremo a extremo.** Usa la base de datos correspondiente a cada servicio y no guardes credenciales reales en el repositorio. Auth, Hotels, Booking y Gateway deben utilizar el mismo `JWT_SECRET` para emitir y validar tokens; consulta la [guía de configuración JWT](./docs/JWT-DEV.md).
+Auth, Hotels, Booking, Reviews y Gateway importan la configuración del Config Server de forma obligatoria: inicia Config Server antes que esos servicios y configura `CONFIG_SERVER_URL` si no está en `http://localhost:8888`. La configuración de dominio está en `configserver-service/src/main/resources/config-repo/`. Cuando un servicio se ejecuta con Maven en el host, `SPRING_DATASOURCE_URL` debe apuntar a `localhost` y al puerto publicado por Compose; el Compose usa nombres de servicio y puertos internos únicamente para los contenedores. Auth, Hotels, Booking y Gateway deben utilizar el mismo `JWT_SECRET` para emitir y validar tokens; consulta la [guía de configuración JWT](./docs/JWT-DEV.md).
 
-Auth y Hotels se conectan al Redis local mediante `REDIS_HOST` (por defecto, `localhost`) y `REDIS_PORT` (por defecto, `6379`). El Compose de desarrollo no configura contraseña para Redis. Si el entorno utiliza autenticación, configura también `REDIS_PASSWORD` y el servidor Redis correspondiente. No expongas Redis públicamente ni guardes sus credenciales en el repositorio.
+Auth y Hotels se conectan al Redis local mediante `REDIS_HOST` (por defecto, `localhost`) y `REDIS_PORT` (`6380` cuando Redis se ejecuta con el Compose actual). RabbitMQ usa `localhost:5672` desde los servicios ejecutados con Maven. No expongas estos servicios públicamente ni guardes sus credenciales en el repositorio.
+
+Para ejecutar todo el entorno en contenedores, primero genera los JAR porque los Dockerfiles copian los artefactos desde `target/`:
+
+```bash
+mvn -B package -DskipTests
+docker compose build
+docker compose up -d
+```
+
+Después de modificar código, repite el `package` antes de reconstruir la imagen correspondiente. Para el desarrollo diario es preferible el flujo híbrido anterior.
 
 ### Caché Redis
 
@@ -156,8 +164,6 @@ Redis se utiliza como caché, no como fuente principal de datos. PostgreSQL cont
 | Auth | `users` por email normalizado y `usersbooking` por ID | 5 minutos | Actualizar el perfil; se elimina el email anterior cuando cambia |
 
 Hotels normaliza los nombres de ciudad eliminando espacios y sin distinguir mayúsculas y minúsculas. Auth guarda únicamente DTOs de respuesta, sin contraseñas. Las operaciones de actualización y eliminación invalidan las entradas afectadas para evitar devolver datos obsoletos.
-
-> **Persistencia local:** la configuración actual usa `ddl-auto=create-drop` en Hotels y `ddl-auto=update` en Booking, Reviews, Auth y Notifications. No conectes esta configuración a datos que deban conservarse ni la consideres preparada para producción. Consulta [desarrollo y validación](./docs/development.md).
 
 ## Documentación interactiva
 
@@ -172,31 +178,35 @@ Con cada servicio iniciado, Swagger UI está disponible en:
 
 Los contratos OpenAPI fuente están organizados dentro de `src/main/resources/api/` en cada servicio.
 
-## Infraestructura local de notificaciones
+## Infraestructura local
 
-El archivo [infra/docker-compose.yml](./infra/docker-compose.yml) proporciona los componentes necesarios para el desarrollo de Notifications:
+El archivo [compose.yaml](./compose.yaml) define la infraestructura y, opcionalmente, los siete servicios de StayBook:
 
 | Componente | Puerto local | Uso |
 |---|---:|---|
 | RabbitMQ | `5672` | Conexión AMQP de los servicios |
 | RabbitMQ Management | `15672` | Panel de administración |
-| PostgreSQL Notifications | `5433` | Base `notifications_db` |
+| PostgreSQL Hotels | `54322` | Base `hotels_db` |
+| PostgreSQL Reviews | `54323` | Base `reviews_db` |
+| PostgreSQL Booking | `54324` | Base `booking_db` |
+| PostgreSQL Auth | `54325` | Base `auth_db` |
+| PostgreSQL Notifications | `54326` | Base `notifications_db` |
 | Mailpit SMTP | `1025` | Captura de correo SMTP |
 | Mailpit Web | `8025` | Bandeja local de correos |
-| Redis | `6379` | Caché de ciudades y perfiles |
+| Redis | `6380` | Caché de ciudades y perfiles |
 
 Para procesar eventos, inicia Notifications además de esta infraestructura y de Booking. Notifications consume la cola `notifications.booking.events`, enlazada al exchange `booking.events.exchange` para las claves `booking.confirmed` y `booking.cancelled`. No expone rutas REST ni se enruta desde Gateway; consulta la [descripción de arquitectura](./docs/architecture.md) y el [contrato de mensajería](./docs/api-end-point.md).
 
 Para detener los contenedores sin borrar sus volúmenes:
 
 ```bash
-docker compose -f infra/docker-compose.yml stop
+docker compose stop
 ```
 
 Para eliminarlos conservando los volúmenes:
 
 ```bash
-docker compose -f infra/docker-compose.yml down
+docker compose down
 ```
 
 No uses `down -v` salvo que quieras borrar también los datos persistidos de RabbitMQ y PostgreSQL.
@@ -205,7 +215,9 @@ No uses `down -v` salvo que quieras borrar también los datos persistidos de Rab
 
 El workflow de [SonarCloud](./.github/workflows/sonar.yml) ejecuta `mvn verify` y el análisis estático al actualizar `main` o abrir/actualizar un pull request. Para que el análisis remoto funcione, el repositorio debe tener configurado `SONAR_TOKEN` como secreto de GitHub Actions.
 
-La contenerización es parcial: existen Dockerfiles para Hotels y Reviews, y `infra/docker-compose.yml` levanta la infraestructura de Notifications y Redis, pero no la plataforma completa ni sus servicios. Las bases de datos de Hotels, Booking, Reviews y Auth continúan siendo responsabilidad de la configuración local existente.
+El workflow de [publicación de imágenes](./.github/workflows/publish-images.yml) verifica el reactor Maven y publica en GitHub Container Registry (GHCR) una imagen por servicio cuando hay un push a `main` o se crea un tag `v*`. Los pull requests ejecutan la verificación, pero no publican imágenes. GHCR no requiere un secreto adicional: el workflow usa `GITHUB_TOKEN` con permiso de escritura limitado al job de publicación. La guía de [desarrollo y validación](./docs/development.md#publicar-imágenes-docker) explica las etiquetas, cómo descargar una imagen y qué revisar antes de usarla en otro entorno.
+
+Las imágenes publicadas contienen los siete servicios de StayBook; PostgreSQL, Redis, RabbitMQ y Mailpit siguen siendo dependencias externas y no se publican desde este workflow. La visibilidad inicial de los paquetes de GHCR puede ser privada: revisa los ajustes del paquete antes de compartirlo o desplegarlo desde otro entorno.
 
 Antes de un despliegue productivo todavía habría que definir, entre otros aspectos, migraciones versionadas de base de datos, gestión segura de secretos y una orquestación completa del entorno. Más notas y decisiones están en la carpeta [docs](./docs/).
 

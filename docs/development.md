@@ -38,6 +38,8 @@ Al ampliar el manejo de errores:
 
 ## Ejecutar las pruebas
 
+Las pruebas que cargan el contexto de Auth, Hotels, Booking, Reviews o Gateway requieren Config Server disponible en `http://localhost:8888`, igual que la ejecución normal de esos servicios. Inícialo con `mvn -pl configserver-service spring-boot:run` antes de ejecutar los comandos siguientes.
+
 Desde la raíz, se puede validar cada módulo por separado:
 
 ```bash
@@ -64,19 +66,84 @@ mvn -pl booking-service -am test
 
 Ante una violación de unicidad o una prueba que encuentra datos inesperados, comprobar primero la configuración del perfil y la ejecución de `data.sql`. Para evitar dependencia entre pruebas, cada una debería crear los datos que necesita y no depender del orden de ejecución.
 
+## Desarrollo local
+
+Para desarrollar un servicio, ejecuta el código Java con Maven y deja en Docker las dependencias externas. No es necesario construir una imagen Docker después de cada cambio:
+
+```bash
+# Dependencias de Auth; adapta la lista al servicio que estés desarrollando
+docker compose up -d auth-db rabbitmq redis
+
+# Terminal independiente
+mvn -pl configserver-service spring-boot:run
+
+# Terminal independiente
+mvn -pl auth-service test
+mvn -pl auth-service spring-boot:run
+```
+
+Si el servicio modificado realiza llamadas HTTP o publica eventos, inicia también las bases de datos y servicios que necesite. Para los procesos Java ejecutados en el host, usa `localhost` y los puertos publicados por [compose.yaml](../compose.yaml): `54322` a `54326` para PostgreSQL, `6380` para Redis y `5672` para RabbitMQ. Dentro de Compose se usan los nombres de servicio y los puertos internos, por lo que no se deben copiar esas URLs entre ambos modos de ejecución.
+
+El archivo `.env` utilizado por Compose es local y no debe contenerse en Git. Configura los usuarios, contraseñas, nombres de base de datos y `JWT_SECRET` mediante variables de entorno. Auth, Hotels, Booking y Gateway deben compartir el mismo `JWT_SECRET`.
+
+Como alternativa, se puede ejecutar todo en contenedores:
+
+```bash
+mvn -B package -DskipTests
+docker compose build
+docker compose up -d
+```
+
+Los Dockerfiles actuales copian JARs de `target/`, por lo que hay que repetir `mvn package` después de cada cambio antes de reconstruir la imagen. Este modo es útil para validar el empaquetado y la topología completa, pero no es el flujo más rápido para editar código.
+
+## Publicar imágenes Docker
+
+El workflow [publish-images.yml](../.github/workflows/publish-images.yml) publica en GitHub Container Registry (GHCR) una imagen por cada servicio: `auth-service`, `booking-service`, `configserver-service`, `gateway-service`, `hotels-service`, `notifications-service` y `reviews-service`.
+
+### Cuándo publica
+
+- En pull requests hacia `main`, ejecuta `mvn -B verify`; no inicia sesión en GHCR ni publica imágenes.
+- En pushes a `main` y en tags cuyo nombre empieza por `v`, primero verifica el reactor Maven y, solo si pasa, publica las imágenes.
+- Antes de las pruebas, el workflow inicia Config Server en el runner; varios servicios requieren esa configuración al cargar sus contextos de Spring.
+- Cada imagen recibe la etiqueta de rama o tag y una etiqueta `sha-<commit>`; los pushes a la rama por defecto también actualizan `latest`. `latest` y la etiqueta de rama son referencias móviles: para despliegues repetibles, fija la versión o, mejor aún, el digest de la imagen.
+- El workflow adjunta metadatos de procedencia y SBOM (inventario de componentes) a las imágenes. La matriz construye las siete imágenes en paralelo reutilizando la caché de Buildx.
+
+### Configuración y acceso
+
+No hace falta crear un token de Docker Hub ni guardar credenciales del registro. GitHub Actions inicia sesión en `ghcr.io` con `GITHUB_TOKEN`; únicamente el job de publicación recibe `packages: write`, mientras que el resto del workflow conserva permisos de solo lectura. Comprueba en la configuración del repositorio que **Settings → Actions → General → Workflow permissions** permite los permisos definidos por el workflow.
+
+La primera publicación puede dejar cada paquete privado. Para descargarlo desde una máquina o un entorno externo, inicia sesión con una identidad autorizada y un token con permiso de lectura de paquetes, y revisa la visibilidad en **GitHub → Packages → paquete → Package settings**. No incluyas tokens ni contraseñas en el repositorio, argumentos guardados o logs.
+
+Por ejemplo, tras un push a `main`:
+
+```bash
+docker pull ghcr.io/alexmruiz/staybook-hotels-service:main
+docker pull ghcr.io/alexmruiz/staybook-hotels-service:sha-<commit>
+```
+
+La segunda etiqueta es específica del commit y es preferible a `latest` para identificar exactamente qué código se desplegó. Para un release, crea y publica un tag versionado después de integrar el cambio, por ejemplo `v1.2.0`; revisa las imágenes y sus pruebas antes de promoverlas a un entorno persistente.
+
+### Consideraciones para despliegue
+
+- Las imágenes de aplicación no incluyen bases de datos, Redis, RabbitMQ ni Mailpit. Configura esos servicios por separado; no pongas credenciales, `JWT_SECRET` ni datos persistentes dentro de la imagen.
+- Los Dockerfiles actuales copian JARs generados por Maven y crean un usuario no privilegiado. El workflow ejecuta las pruebas antes de construir las imágenes a partir de esos mismos artefactos.
+- La ejecución de CI construye imágenes Linux `amd64`. Si el destino requiere otra arquitectura, configura y valida explícitamente una matriz multi-arquitectura antes de publicar etiquetas compartidas.
+- Las acciones de GitHub Actions están referenciadas por versión mayor para seguir el patrón actual del repositorio. Para entornos con requisitos de cadena de suministro más estrictos, fija cada acción a un SHA completo y automatiza sus actualizaciones.
+- GHCR y GitHub pueden necesitar que el paquete esté vinculado al repositorio para heredar permisos. Revisa permisos y visibilidad del paquete en una primera publicación; no lo hagas público salvo que esa sea la intención.
+
 ## Esquema de base de datos y entornos
 
 La configuración actual no es una configuración de producción:
 
 | Servicio | `spring.jpa.hibernate.ddl-auto` |
 |---|---|
-| Hotels Service | `create-drop` |
+| Hotels Service | `update` |
 | Booking Service | `update` |
 | Reviews Service | `update` |
 | Auth Service | `update` |
 | Notifications Service | `update` |
 
-`create-drop` crea el esquema al iniciar y lo elimina al cerrar el contexto de Hibernate; no debe utilizarse cuando se necesita conservar datos. `update` intenta adaptar el esquema automáticamente, pero no ofrece cambios versionados ni reproducibles entre entornos. Además, no garantiza el orden físico de las columnas: aunque un atributo esté declarado primero en una entidad, Hibernate y la base de datos no aseguran que aparezca primero en la tabla; con `update`, las columnas existentes tampoco se reordenan.
+`update` intenta adaptar el esquema automáticamente, pero no ofrece cambios versionados ni reproducibles entre entornos. Además, no garantiza el orden físico de las columnas: aunque un atributo esté declarado primero en una entidad, Hibernate y la base de datos no aseguran que aparezca primero en la tabla; con `update`, las columnas existentes tampoco se reordenan.
 
 El orden de las columnas es principalmente visual y no cambia las claves ni el resultado de las consultas. Si se necesita imponer un orden físico, hay que gestionar el esquema explícitamente mediante SQL o una estrategia de migraciones; no basta con cambiar el orden de los atributos Java. Para que las consultas devuelvan un orden predecible, se deben especificar las columnas en vez de depender de `SELECT *`.
 
@@ -98,7 +165,7 @@ Auth crea las cuentas nuevas como no verificadas y, una vez confirmada la transa
 
 Para probarlo localmente:
 
-1. Inicia RabbitMQ, la base de datos de Notifications y Mailpit con `docker compose -f infra/docker-compose.yml up -d`.
+1. Inicia RabbitMQ, la base de datos de Notifications y Mailpit con `docker compose up -d rabbitmq notifications-db mailpit`.
 2. Inicia Auth con la configuración de RabbitMQ y Notifications con acceso a RabbitMQ, a su base de datos y al SMTP local (`MAIL_HOST=localhost`, `MAIL_PORT=1025`).
 3. Registra una cuenta y abre [Mailpit](http://localhost:8025). El correo de confirmación contiene un enlace con el token.
 4. Envía el token a `POST /api/auth/verify-email` como `{"token":"..."}`. Después de verificarlo, el inicio de sesión devuelve el JWT habitual.
