@@ -59,7 +59,8 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/**", "/v3/api-docs/**", "/swagger-ui/**", "/api/openapi.yaml")
+                        .requestMatchers("/actuator/health", "/actuator/health/**",
+                                "/api/auth/**", "/v3/api-docs/**", "/swagger-ui/**", "/api/openapi.yaml")
                         .permitAll().anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> {
                 }).authenticationEntryPoint((request, response, exception) -> {
