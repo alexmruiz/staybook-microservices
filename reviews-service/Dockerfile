@@ -1,5 +1,6 @@
-FROM openjdk:21-jdk-slim AS build
-
-COPY target/reviews-0.0.1-SNAPSHOT.jar reviews-0.0.1-SNAPSHOT.jar
-
-ENTRYPOINT ["java","-jar","/reviews-0.0.1-SNAPSHOT.jar"]
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+RUN useradd --system --uid 10001 appuser
+COPY --chown=appuser:appuser target/reviews-0.0.1-SNAPSHOT.jar app.jar
+USER 10001
+ENTRYPOINT ["java", "-jar", "app.jar"]

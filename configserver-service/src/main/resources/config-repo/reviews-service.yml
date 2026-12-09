@@ -1,9 +1,6 @@
 spring:
   datasource:
-    url: "jdbc:postgresql://localhost:5432/reviews_db?useSSL=false&serverTimezone=UTC"
-    # url: "jdbc:mysql://host.docker.internal:3306/db_hotelsbook"
-    username: postgres
-    password: root
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/reviews_db}
     driver-class-name: org.postgresql.Driver
 
   # Configuracion de Hibernate
@@ -15,10 +12,6 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
     defer-datasource-initialization: true
-
-  #sql:
-    #init:
-      #mode: always
 
   web:
     resources:

@@ -1,0 +1,314 @@
+services:
+  configserver-service:
+    build:
+      context: ./configserver-service
+      dockerfile: Dockerfile
+    image: staybook-configserver
+    ports:
+      - "8888:8888"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8888/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  hotels-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${HOTELS_DB_NAME}
+      POSTGRES_USER: ${HOTELS_DB_USER}
+      POSTGRES_PASSWORD: ${HOTELS_DB_PASSWORD}
+    ports:
+      - "54322:5432"
+    volumes:
+      - hotels-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  
+  hotels-service:
+    build:
+      context: ./hotels-service
+      dockerfile: Dockerfile
+    image: staybook-hotels:local
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    environment:
+      CONFIG_SERVER_URL: http://configserver-service:8888
+      SPRING_DATASOURCE_URL: jdbc:postgresql://hotels-db:5432/${HOTELS_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${HOTELS_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${HOTELS_DB_PASSWORD}
+      REVIEWS_SERVICE_URL: http://reviews-service:8081
+      REDIS_HOST: redis
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      configserver-service:
+        condition: service_healthy
+      hotels-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      reviews-service:
+        condition: service_healthy
+  
+  reviews-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${REVIEWS_DB_NAME}
+      POSTGRES_USER: ${REVIEWS_DB_USER}
+      POSTGRES_PASSWORD: ${REVIEWS_DB_PASSWORD}
+    ports:
+      - "54323:5432"
+    volumes:
+      - reviews-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  reviews-service:
+    build:
+      context: ./reviews-service
+      dockerfile: Dockerfile
+    image: staybook-reviews:local
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    environment:
+      CONFIG_SERVER_URL: http://configserver-service:8888
+      SPRING_DATASOURCE_URL: jdbc:postgresql://reviews-db:5432/${REVIEWS_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${REVIEWS_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${REVIEWS_DB_PASSWORD}
+    depends_on:
+      configserver-service:
+        condition: service_healthy
+      reviews-db:
+        condition: service_healthy
+
+  booking-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${BOOKING_DB_NAME}
+      POSTGRES_USER: ${BOOKING_DB_USER}
+      POSTGRES_PASSWORD: ${BOOKING_DB_PASSWORD}
+    ports:
+      - "54324:5432"
+    volumes:
+      - booking-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  booking-service:
+    build:
+      context: ./booking-service
+      dockerfile: Dockerfile
+    image: staybook-booking:local
+    ports:
+      - "8082:8082"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8082/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    environment:
+      CONFIG_SERVER_URL: http://configserver-service:8888
+      SPRING_DATASOURCE_URL: jdbc:postgresql://booking-db:5432/${BOOKING_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${BOOKING_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${BOOKING_DB_PASSWORD}
+      HOTELS_SERVICE_URL: http://hotels-service:8080
+      REVIEWS_SERVICE_URL: http://reviews-service:8081
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      configserver-service:
+        condition: service_healthy
+      booking-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      hotels-service:
+        condition: service_healthy
+      reviews-service:
+        condition: service_healthy
+
+  auth-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${AUTH_DB_NAME}
+      POSTGRES_USER: ${AUTH_DB_USER}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
+    ports:
+      - "54325:5432"
+    volumes:
+      - auth-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  auth-service:
+    build:
+      context: ./auth-service
+      dockerfile: Dockerfile
+    image: staybook-auth:local
+    ports:
+      - "8083:8083"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8083/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    environment:
+      CONFIG_SERVER_URL: http://configserver-service:8888
+      SPRING_DATASOURCE_URL: jdbc:postgresql://auth-db:5432/${AUTH_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${AUTH_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${AUTH_DB_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      configserver-service:
+        condition: service_healthy
+      auth-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  notifications-db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${NOTIFICATIONS_DB_NAME}
+      POSTGRES_USER: ${NOTIFICATIONS_DB_USER}
+      POSTGRES_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD}
+    ports:
+      - "54326:5432"
+    volumes:
+      - notifications-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  notifications-service:
+    build:
+      context: ./notifications-service
+      dockerfile: Dockerfile
+    image: staybook-notifications:local
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://notifications-db:5432/${NOTIFICATIONS_DB_NAME}
+      SPRING_DATASOURCE_USERNAME: ${NOTIFICATIONS_DB_USER}
+      SPRING_DATASOURCE_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+      AUTH_SERVICE_URL: http://auth-service:8083
+    depends_on:
+      notifications-db:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  gateway-service:
+    build:
+      context: ./gateway-service
+      dockerfile: Dockerfile
+    image: staybook-gateway:local
+    ports:
+      - "8090:8090"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8090/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    environment:
+      CONFIG_SERVER_URL: http://configserver-service:8888
+      HOTELS_SERVICE_URL: http://hotels-service:8080
+      BOOKING_SERVICE_URL: http://booking-service:8082
+      REVIEWS_SERVICE_URL: http://reviews-service:8081
+      AUTH_SERVICE_URL: http://auth-service:8083
+      JWT_SECRET: ${JWT_SECRET}
+    depends_on:
+      configserver-service:
+        condition: service_healthy
+      hotels-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+      reviews-service:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+
+volumes:
+  hotels-postgres-data:
+  reviews-postgres-data:
+  booking-postgres-data:
+  rabbitmq-data:
+  auth-postgres-data:
+  notifications-postgres-data:

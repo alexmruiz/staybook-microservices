@@ -1,7 +1,4 @@
 spring:
-  application:
-    name: auth-service
-
   rabbitmq:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
@@ -17,9 +14,7 @@ spring:
 
   # Configuracion de la base de datos
   datasource:
-    url: jdbc:postgresql://localhost:5432/auth_db?createDatabaseIfNotExist=true
-    username: postgres
-    password: root
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/auth_db}
     driver-class-name: org.postgresql.Driver
 
   # Configuracion de Hibernate

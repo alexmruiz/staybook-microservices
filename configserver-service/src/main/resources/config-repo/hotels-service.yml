@@ -8,9 +8,7 @@ spring:
             readTimeout: 5000
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/hotels_db?createDatabaseIfNotExist=true
-    username: postgres
-    password: root
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/hotels_db}
     driver-class-name: org.postgresql.Driver
   
   data:
@@ -21,7 +19,7 @@ spring:
       
   jpa:
     hibernate:
-      ddl-auto: create-drop
+      ddl-auto: update
       naming:
         implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyJpaImpl
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
@@ -53,7 +51,7 @@ springdoc:
 
 reviews:
   service:
-    url: http://localhost:8081
+    url: ${REVIEWS_SERVICE_URL:http://localhost:8081}
 
 resilience4j:
   circuitbreaker:
