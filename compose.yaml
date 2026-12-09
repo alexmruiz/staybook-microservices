@@ -6,6 +6,11 @@ services:
     image: staybook-configserver
     ports:
       - "8888:8888"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8888/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   hotels-db:
     image: postgres:17
@@ -30,15 +35,28 @@ services:
     image: staybook-hotels:local
     ports:
       - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     environment:
       CONFIG_SERVER_URL: http://configserver-service:8888
       SPRING_DATASOURCE_URL: jdbc:postgresql://hotels-db:5432/${HOTELS_DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${HOTELS_DB_USER}
       SPRING_DATASOURCE_PASSWORD: ${HOTELS_DB_PASSWORD}
       REVIEWS_SERVICE_URL: http://reviews-service:8081
+      REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET}
     depends_on:
+      configserver-service:
+        condition: service_healthy
       hotels-db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      reviews-service:
         condition: service_healthy
   
   reviews-db:
@@ -64,12 +82,20 @@ services:
     image: staybook-reviews:local
     ports:
       - "8081:8081"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     environment:
       CONFIG_SERVER_URL: http://configserver-service:8888
       SPRING_DATASOURCE_URL: jdbc:postgresql://reviews-db:5432/${REVIEWS_DB_NAME}
       SPRING_DATASOURCE_USERNAME: ${REVIEWS_DB_USER}
       SPRING_DATASOURCE_PASSWORD: ${REVIEWS_DB_PASSWORD}
     depends_on:
+      configserver-service:
+        condition: service_healthy
       reviews-db:
         condition: service_healthy
 
@@ -112,6 +138,12 @@ services:
     image: staybook-booking:local
     ports:
       - "8082:8082"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8082/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     environment:
       CONFIG_SERVER_URL: http://configserver-service:8888
       SPRING_DATASOURCE_URL: jdbc:postgresql://booking-db:5432/${BOOKING_DB_NAME}
@@ -125,9 +157,15 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
     depends_on:
+      configserver-service:
+        condition: service_healthy
       booking-db:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      hotels-service:
+        condition: service_healthy
+      reviews-service:
         condition: service_healthy
 
   auth-db:
@@ -163,6 +201,12 @@ services:
     image: staybook-auth:local
     ports:
       - "8083:8083"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8083/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     environment:
       CONFIG_SERVER_URL: http://configserver-service:8888
       SPRING_DATASOURCE_URL: jdbc:postgresql://auth-db:5432/${AUTH_DB_NAME}
@@ -176,6 +220,8 @@ services:
       REDIS_PORT: "6379"
       JWT_SECRET: ${JWT_SECRET}
     depends_on:
+      configserver-service:
+        condition: service_healthy
       auth-db:
         condition: service_healthy
       rabbitmq:
@@ -234,6 +280,12 @@ services:
     image: staybook-gateway:local
     ports:
       - "8090:8090"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8090/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
     environment:
       CONFIG_SERVER_URL: http://configserver-service:8888
       HOTELS_SERVICE_URL: http://hotels-service:8080
@@ -243,15 +295,15 @@ services:
       JWT_SECRET: ${JWT_SECRET}
     depends_on:
       configserver-service:
-        condition: service_started
+        condition: service_healthy
       hotels-service:
-        condition: service_started
+        condition: service_healthy
       booking-service:
-        condition: service_started
+        condition: service_healthy
       reviews-service:
-        condition: service_started
+        condition: service_healthy
       auth-service:
-        condition: service_started
+        condition: service_healthy
 
 volumes:
   hotels-postgres-data:
