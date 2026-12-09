@@ -213,7 +213,7 @@ No uses `down -v` salvo que quieras borrar también los datos persistidos de Rab
 
 ## Automatización y estado del despliegue
 
-El workflow de [SonarCloud](./.github/workflows/sonar.yml) ejecuta `mvn verify` y el análisis estático al actualizar `main` o abrir/actualizar un pull request. Para que el análisis remoto funcione, el repositorio debe tener configurado `SONAR_TOKEN` como secreto de GitHub Actions.
+El workflow de [SonarCloud](./.github/workflows/sonar.yml) inicia Config Server para las pruebas, ejecuta `mvn verify` y el análisis estático al actualizar `main` o abrir/actualizar un pull request. Para que el análisis remoto funcione, el repositorio debe tener configurado `SONAR_TOKEN` como secreto de GitHub Actions.
 
 El workflow de [publicación de imágenes](./.github/workflows/publish-images.yml) verifica el reactor Maven y publica en GitHub Container Registry (GHCR) una imagen por servicio cuando hay un push a `main` o se crea un tag `v*`. Los pull requests ejecutan la verificación, pero no publican imágenes. GHCR no requiere un secreto adicional: el workflow usa `GITHUB_TOKEN` con permiso de escritura limitado al job de publicación. La guía de [desarrollo y validación](./docs/development.md#publicar-imágenes-docker) explica las etiquetas, cómo descargar una imagen y qué revisar antes de usarla en otro entorno.
 

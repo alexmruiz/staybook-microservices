@@ -31,6 +31,19 @@ jobs:
           key: ${{ runner.os }}-sonar
           restore-keys: ${{ runner.os }}-sonar
 
+      - name: Start Config Server for tests
+        run: |
+          mvn -B -pl configserver-service spring-boot:run > /tmp/staybook-configserver.log 2>&1 &
+          for attempt in {1..60}; do
+            if curl --fail --silent http://localhost:8888/actuator/health; then
+              echo
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/staybook-configserver.log
+          exit 1
+
       - name: Build and analyze
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
