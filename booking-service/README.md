@@ -1,33 +1,26 @@
-# 🏨 Hotel Reservation App  
+# Booking Service
 
-Aplicación web fullstack desarrollada con **Spring Boot (Java)** y **Angular** como parte del curso **"Spring Boot & Angular: Construye aplicación reserva hotelera"**.  
+Microservicio de StayBook responsable de las reservas y la disponibilidad de habitaciones. Mantiene sus datos en PostgreSQL y consulta Hotels y Reviews mediante HTTP (`RestClient`). También publica eventos de reserva confirmada y cancelada para que Notifications los procese.
 
-El objetivo del proyecto fue construir desde cero un sistema de **reservas de hoteles**, aplicando buenas prácticas de programación, arquitectura de software y metodologías ágiles.  
+## Desarrollo
 
-## 🚀 Tecnologías principales  
-- **Backend:** Java 17, Spring Boot, Spring Data JPA, MySQL, Stored Procedures, OpenAPI, Docker  
-- **Frontend:** Angular, HTML5, SCSS, Responsive Design  
-- **Metodología:** Scrum  
+Ejecuta estos comandos desde la raíz del repositorio:
 
-## 📌 Funcionalidades destacadas  
-- Búsqueda de hoteles por ciudad y fechas  
-- Consulta de disponibilidad de habitaciones  
-- Gestión de reservas en base de datos  
-- Documentación automática de la API con Swagger  
-- Despliegue con Docker  
+```bash
+mvn -pl booking-service -am test
+```
 
-## 📸 Capturas de pantalla  
+Para iniciar el servicio localmente, primero arranca Config Server en una terminal:
 
-### Búsqueda de hoteles
-![Búsqueda de hoteles](screenshots/buscador.png)
+```bash
+mvn -pl configserver-service spring-boot:run
+```
 
-### Lista de hoteles disponibles
-![Lista de hoteles](screenshots/lista%20hoteles.png)
+Con Config Server disponible y las dependencias externas configuradas, arranca Booking en otra terminal:
 
-## 🎯 Aprendizajes clave  
-- Desarrollo de aplicaciones fullstack  
-- Diseño de bases de datos relacionales  
-- Creación de microservicios con Spring Boot  
-- Integración de Angular con backend REST  
-- Gestión de proyectos con metodología Scrum
+```bash
+mvn -pl booking-service spring-boot:run
+```
+
+Consulta la [guía de desarrollo](../docs/development.md) para configurar dependencias y variables de entorno. Las rutas, autenticación y parámetros de la API están en la [referencia de endpoints](../docs/api-end-point.md); la arquitectura y comunicación entre servicios se describen en [docs/architecture.md](../docs/architecture.md).
 
