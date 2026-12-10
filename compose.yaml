@@ -60,17 +60,17 @@ services:
         condition: service_healthy
   
   reviews-db:
-    image: postgres:17
+    image: mongo:7.0
     environment:
-      POSTGRES_DB: ${REVIEWS_DB_NAME}
-      POSTGRES_USER: ${REVIEWS_DB_USER}
-      POSTGRES_PASSWORD: ${REVIEWS_DB_PASSWORD}
+      MONGO_INITDB_DATABASE: ${REVIEWS_DB_NAME}
+      MONGO_INITDB_ROOT_USERNAME: ${REVIEWS_DB_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${REVIEWS_DB_PASSWORD}
     ports:
-      - "54323:5432"
+      - "27017:27017"
     volumes:
-      - reviews-postgres-data:/var/lib/postgresql/data
+      - reviews-mongo-data:/data/db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "mongosh --quiet --username \"$${MONGO_INITDB_ROOT_USERNAME}\" --password \"$${MONGO_INITDB_ROOT_PASSWORD}\" --authenticationDatabase admin --eval \"db.adminCommand({ ping: 1 }).ok\""]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -90,9 +90,7 @@ services:
       start_period: 60s
     environment:
       CONFIG_SERVER_URL: http://configserver-service:8888
-      SPRING_DATASOURCE_URL: jdbc:postgresql://reviews-db:5432/${REVIEWS_DB_NAME}
-      SPRING_DATASOURCE_USERNAME: ${REVIEWS_DB_USER}
-      SPRING_DATASOURCE_PASSWORD: ${REVIEWS_DB_PASSWORD}
+      SPRING_DATA_MONGODB_URI: mongodb://${REVIEWS_DB_USER}:${REVIEWS_DB_PASSWORD}@reviews-db:27017/${REVIEWS_DB_NAME}?authSource=admin
     depends_on:
       configserver-service:
         condition: service_healthy
@@ -307,7 +305,7 @@ services:
 
 volumes:
   hotels-postgres-data:
-  reviews-postgres-data:
+  reviews-mongo-data:
   booking-postgres-data:
   rabbitmq-data:
   auth-postgres-data:
