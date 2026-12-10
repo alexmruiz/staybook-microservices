@@ -1,6 +1,7 @@
 spring:
   data:
     mongodb:
+      auto-index-creation: true
       uri: ${SPRING_DATA_MONGODB_URI}
   web:
     resources:
