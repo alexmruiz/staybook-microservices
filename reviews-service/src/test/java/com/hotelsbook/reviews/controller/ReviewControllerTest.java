@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -50,7 +50,7 @@ class ReviewControllerTest {
     @BeforeEach
     void setUp() {
         requestDto = new ReviewRequestDto(5L, 1L, 4.00, "ss");
-        responseDto = new ReviewResponseDto(1L, 5L, 5L, 4.00, "test", LocalDateTime.parse("2026-08-28T17:30:00"));
+        responseDto = new ReviewResponseDto("1", 5L, 5L, 4.00, "test", Instant.now());
     }
 
     @Nested
@@ -130,24 +130,24 @@ class ReviewControllerTest {
         @Test
         @DisplayName("Debe retornar HTTP 200 OK cuando la reseña existe")
         void findById_WhenExists_ShouldReturnStatus200() throws Exception {
-            when(reviewService.findById(1L)).thenReturn(responseDto);
+            when(reviewService.findById("1")).thenReturn(responseDto);
 
             mockMvc.perform(get("/api/reviews/{id}", 1L))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.id").value(1L));
 
-            verify(reviewService).findById(1L);
+            verify(reviewService).findById("1");
         }
 
         @Test
         @DisplayName("Debe retornar HTTP 404 Not Found si la reseña no existe")
         void findById_WhenDoesNotExist_ShouldReturnStatus404() throws Exception {
-            when(reviewService.findById(99L)).thenThrow(new ReviewNotFoundException("Reseña no encontrada"));
+            when(reviewService.findById("99")).thenThrow(new ReviewNotFoundException("Reseña no encontrada"));
 
-            mockMvc.perform(get("/api/reviews/{id}", 99L))
+            mockMvc.perform(get("/api/reviews/{id}", "99"))
                     .andExpect(status().isNotFound());
 
-            verify(reviewService).findById(99L);
+            verify(reviewService).findById("99");
         }
     }
 
@@ -158,15 +158,15 @@ class ReviewControllerTest {
         @Test
         @DisplayName("Debe retornar HTTP 200 OK al actualizar una reseña")
         void update_WhenExists_ShouldReturnStatus200() throws Exception {
-            when(reviewService.update(eq(1L), any(ReviewRequestDto.class))).thenReturn(responseDto);
+            when(reviewService.update(eq("1"), any(ReviewRequestDto.class))).thenReturn(responseDto);
 
-            mockMvc.perform(put("/api/reviews/{id}", 1L)
+            mockMvc.perform(put("/api/reviews/{id}", "1")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(requestDto)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.id").value(1L));
+                    .andExpect(jsonPath("$.id").value("1"));
 
-            verify(reviewService).update(eq(1L), any(ReviewRequestDto.class));
+            verify(reviewService).update(eq("1"), any(ReviewRequestDto.class));
         }
     }
 
@@ -177,23 +177,25 @@ class ReviewControllerTest {
         @Test
         @DisplayName("Debe retornar HTTP 204 No Content al eliminar")
         void delete_WhenExists_ShouldReturnStatus204() throws Exception {
-            doNothing().when(reviewService).delete(1L);
+            String id = "1";
+            doNothing().when(reviewService).delete(id);
 
-            mockMvc.perform(delete("/api/reviews/{id}", 1L))
+            mockMvc.perform(delete("/api/reviews/{id}", id))
                     .andExpect(status().isNoContent());
 
-            verify(reviewService).delete(1L);
+            verify(reviewService).delete(id);
         }
 
         @Test
         @DisplayName("Debe retornar HTTP 404 Not Found al intentar eliminar un id inexistente")
         void delete_WhenDoesNotExist_ShouldReturnStatus404() throws Exception {
-            doThrow(new ReviewNotFoundException("No se encontró la reseña")).when(reviewService).delete(99L);
+            String id = "99";
+            doThrow(new ReviewNotFoundException("No se encontró la reseña")).when(reviewService).delete(id);
 
-            mockMvc.perform(delete("/api/reviews/{id}", 99L))
+            mockMvc.perform(delete("/api/reviews/{id}", id))
                     .andExpect(status().isNotFound());
 
-            verify(reviewService).delete(99L);
+            verify(reviewService).delete(id);
         }
     }
 }

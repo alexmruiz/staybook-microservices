@@ -22,7 +22,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -51,7 +51,7 @@ class ReviewServiceTest {
     void setUp() {
         review = new ReviewEntity(1L, 3L, 4.00);
         request = new ReviewRequestDto(1L, 3L, 4.00, "ss");
-        response = new ReviewResponseDto(2L, 1L, 3L, 4.00, "test", LocalDateTime.parse("2026-08-24T17:30:00"));
+        response = new ReviewResponseDto("2", 1L, 3L, 4.00, "test", Instant.now());
     }
 
     @Test
@@ -64,7 +64,7 @@ class ReviewServiceTest {
         ReviewResponseDto result = service.create(request);
 
         assertNotNull(result);
-        assertEquals(2L, result.id());
+        assertEquals("2", result.id());
         assertEquals(4.00, result.qualification());
 
         verify(mapper).toEntity(request);
@@ -89,22 +89,22 @@ class ReviewServiceTest {
 
     @Test
     void findById_WhenIdExists_ShouldReturnReview() {
-        when(repository.findById(1L)).thenReturn(Optional.of(review));
+        when(repository.findById("1")).thenReturn(Optional.of(review));
         when(mapper.toResponseDto(review)).thenReturn(response);
 
-        ReviewResponseDto result = service.findById(1L);
+        ReviewResponseDto result = service.findById("1");
 
         assertNotNull(result);
-        assertEquals(2L, result.id());
+        assertEquals("2", result.id());
         assertEquals(4.00, result.qualification());
 
-        verify(repository).findById(1L);
+        verify(repository).findById("1");
         verify(mapper).toResponseDto(review);
     }
 
     @Test
     void findById_WhenIdDoesNotExist_ShouldThrowException() {
-        Long id = 99L;
+        String id = "99";
 
         when(repository.findById(id)).thenReturn(Optional.empty());
 
@@ -118,13 +118,13 @@ class ReviewServiceTest {
 
     @Test
     void update_WhenIdExists_ShouldUpdateAndReturnResponse() {
-        Long id = 1L;
+        String id = "1";
         ReviewRequestDto requestUpdate = new ReviewRequestDto(2L, 2L, 4.00, "ss");
 
         when(repository.findById(id)).thenReturn(Optional.of(review));
         when(repository.save(any())).thenAnswer(inv -> {
             ReviewEntity saved = inv.getArgument(0);
-            saved.setId(1L);
+            saved.setId("1");
             return saved;
         });
         when(mapper.toResponseDto(any())).thenAnswer(inv -> {
@@ -144,7 +144,7 @@ class ReviewServiceTest {
 
     @Test
     void update_WhenIdDoesNotExist_ShouldThrowException() {
-        Long id = 99L;
+        String id = "88";
         when(repository.findById(id)).thenReturn(Optional.empty());
 
         ReviewNotFoundException exception = assertThrows(
@@ -158,7 +158,7 @@ class ReviewServiceTest {
 
     @Test
     void delete_WhenIdExists_ShouldDeleteSuccessfully() {
-        Long id = 1L;
+        String id = "1";
         when(repository.existsById(id)).thenReturn(true);
         doNothing().when(repository).deleteById(id);
 
@@ -170,7 +170,7 @@ class ReviewServiceTest {
 
     @Test
     void delete_WhenIdDoesNotExist_ShouldThrowException() {
-        Long id = 99L;
+        String id = "99";
         when(repository.existsById(id)).thenReturn(false);
 
         ReviewNotFoundException exception = assertThrows(
@@ -217,7 +217,7 @@ class ReviewServiceTest {
         Long hotelId = 1L;
         ReviewEntity secondReview = new ReviewEntity(hotelId, 4L, 2.00);
         ReviewResponseDto secondResponse = new ReviewResponseDto(
-                3L, hotelId, 4L, 2.00, "segunda reseña", response.createdAt());
+                "3", hotelId, 4L, 2.00, "segunda reseña", response.createdAt());
         when(repository.findByHotelId(hotelId)).thenReturn(List.of(review, secondReview));
         when(mapper.toResponseDto(review)).thenReturn(response);
         when(mapper.toResponseDto(secondReview)).thenReturn(secondResponse);

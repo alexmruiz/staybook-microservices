@@ -1,40 +1,28 @@
 package com.hotelsbook.reviews.entity;
 
-import java.time.LocalDateTime;
-import java.time.ZoneId;
+import java.time.Instant;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Index;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.mongodb.core.index.Indexed;
+import org.springframework.data.mongodb.core.mapping.Document;
 
-@Entity
-@Table(name = "reviews", indexes = {
-        @Index(name = "idx_hotel_id", columnList = "hotel_id") })
+@Document(collection = "reviews")
 public class ReviewEntity {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @org.springframework.data.annotation.Id
+    private String id;
 
-    @Column(name = "hotel_id", nullable = false)
+    @Indexed
     private Long hotelId;
 
-    @Column(name = "user_id", nullable = false)
     private Long userId;
 
-    @Column(nullable = true)
     private String description;
 
-    @Column(nullable = false)
     private Double qualification;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    @CreatedDate
+    private Instant createdAt;
 
     public ReviewEntity() {
     }
@@ -45,11 +33,11 @@ public class ReviewEntity {
         this.qualification = qualification;
     }
 
-    public Long getId() {
+    public String getId() {
         return id;
     }
 
-    public void setId(Long id) {
+    public void setId(String id) {
         this.id = id;
     }
 
@@ -59,22 +47,6 @@ public class ReviewEntity {
 
     public void setHotelId(Long hotelId) {
         this.hotelId = hotelId;
-    }
-
-    public Double getQualification() {
-        return qualification;
-    }
-
-    public void setQualification(Double qualification) {
-        this.qualification = qualification;
-    }
-
-    public LocalDateTime getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(LocalDateTime createdAt) {
-        this.createdAt = createdAt;
     }
 
     public Long getUserId() {
@@ -93,8 +65,19 @@ public class ReviewEntity {
         this.description = description;
     }
 
-    @PrePersist
-    protected void onCreate() {
-        createdAt = LocalDateTime.now(ZoneId.of("UTC"));
+    public Double getQualification() {
+        return qualification;
+    }
+
+    public void setQualification(Double qualification) {
+        this.qualification = qualification;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setCreatedAt(Instant createdAt) {
+        this.createdAt = createdAt;
     }
 }

@@ -56,7 +56,7 @@ public class ReviewService {
      * @param id
      * @return
      */
-    public ReviewResponseDto findById(Long id) {
+    public ReviewResponseDto findById(String id) {
         ReviewEntity review = reviewRepository.findById(id)
                 .orElseThrow(() -> new ReviewNotFoundException("Reseña no encontrada con Id: " + id));
 
@@ -70,7 +70,7 @@ public class ReviewService {
      * @param ReviewRequestDto request
      * @return ReviewResponseDto
      */
-    public ReviewResponseDto update(Long id, ReviewRequestDto request) {
+    public ReviewResponseDto update(String id, ReviewRequestDto request) {
         ReviewEntity existReview = reviewRepository.findById(id)
                 .orElseThrow(() -> new ReviewNotFoundException("Reseña no encontrada"));
 
@@ -91,7 +91,7 @@ public class ReviewService {
      * 
      * @param id
      */
-    public void delete(Long id) {
+    public void delete(String id) {
         boolean existsReview = reviewRepository.existsById(id);
 
         if (!existsReview) {

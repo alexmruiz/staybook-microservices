@@ -1,12 +1,12 @@
 package com.hotelsbook.reviews.dto.response;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record ReviewResponseDto(
-        Long id,
+        String id,
         Long hotelId,
         Long userId,
         Double qualification,
         String description,
-        LocalDateTime createdAt) {
+        Instant createdAt) {
 }
