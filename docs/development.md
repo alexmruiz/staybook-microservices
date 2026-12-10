@@ -12,7 +12,7 @@ Los datos de ejemplo se encuentran en recursos de aplicación:
 
 Los archivos `application-test.properties` de Hotels, Booking y Auth configuran una base de datos H2 en memoria y establecen `spring.sql.init.mode=always`. Algunos tests activan explícitamente el perfil `test`; cuando cargan esos ajustes, Spring puede ejecutar los scripts SQL disponibles en `src/main/resources`, lo que puede interferir con pruebas que esperan una base vacía. Notifications configura H2 en `src/test/resources/application.properties`, con `ddl-auto=create-drop`, y desactiva el inicio automático del listener RabbitMQ. Sus pruebas unitarias no necesitan servicios externos; la prueba de integración de configuración inicia RabbitMQ con Testcontainers cuando Docker está disponible y se omite si no lo está.
 
-Reviews usa MongoDB, no H2 ni inicialización SQL. Sus pruebas de repositorio arrancan MongoDB 7.0 con Testcontainers y configuran la URI del contenedor dinámicamente.
+Reviews usa MongoDB, no H2 ni inicialización SQL. El test de carga del contexto configura una URI válida y desactiva la creación automática de índices, por lo que comprueba el cableado de Spring sin necesitar un MongoDB real. Los tests del repositorio sí arrancan MongoDB 7.0 con Testcontainers y configuran dinámicamente la URI del contenedor.
 
 Como excepción deliberada, `HotelRepositoryTest` desactiva la inicialización SQL con `@DataJpaTest(properties = "spring.sql.init.mode=never")`.
 
@@ -23,7 +23,7 @@ Como excepción deliberada, `HotelRepositoryTest` desactiva la inicialización S
 - Si un servicio necesita datos de demostración al iniciarse localmente, habilitar esa carga en una configuración o perfil de desarrollo explícito, en lugar de depender de ella en todos los entornos.
 - Al investigar errores de unicidad o resultados inesperados, comprobar qué perfil está activo y si se ejecutan scripts de inicialización antes de cada prueba.
 
-Hotels, Booking, Auth y Notifications configuran H2 para sus pruebas. H2 facilita pruebas rápidas, pero no reproduce necesariamente todas las diferencias de PostgreSQL. Reviews prueba el repositorio contra MongoDB con Testcontainers; esas pruebas se omiten si Docker no está disponible. Notifications también tiene una prueba de integración de RabbitMQ con Testcontainers; requiere Docker y se omite si Docker no está disponible.
+Hotels, Booking, Auth y Notifications configuran H2 para sus pruebas. H2 facilita pruebas rápidas, pero no reproduce necesariamente todas las diferencias de PostgreSQL. El test del repositorio de Reviews usa MongoDB con Testcontainers y se omite si Docker no está disponible; el test de contexto no necesita una base MongoDB en ejecución. Notifications también tiene una prueba de integración de RabbitMQ con Testcontainers; requiere Docker y se omite si Docker no está disponible.
 
 ## Manejo de errores HTTP
 
