@@ -1,13 +1,12 @@
 package com.hotelsbook.reviews;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ActiveProfiles;
 
-@SpringBootTest
-@ActiveProfiles("test")
-@AutoConfigureTestDatabase (replace = AutoConfigureTestDatabase.Replace.ANY)
+@SpringBootTest(properties = {
+		"spring.data.mongodb.uri=mongodb://localhost:27017/reviews-test",
+		"spring.data.mongodb.auto-index-creation=false"
+})
 class ReviewsApplicationTests {
 
 	@Test

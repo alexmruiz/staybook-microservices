@@ -30,7 +30,7 @@ public class ReviewController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ReviewResponseDto> findById(@PathVariable Long id) {
+    public ResponseEntity<ReviewResponseDto> findById(@PathVariable String id) {
         return ResponseEntity.ok(reviewService.findById(id));
     }
 
@@ -41,14 +41,14 @@ public class ReviewController {
 
     @PutMapping("/{id}")
     public ResponseEntity<ReviewResponseDto> update(
-            @PathVariable Long id,
+            @PathVariable String id,
             @Valid @RequestBody ReviewRequestDto request) {
         return ResponseEntity.ok(reviewService.update(id, request));
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) {
+    public void delete(@PathVariable String id) {
         reviewService.delete(id);
     }
 

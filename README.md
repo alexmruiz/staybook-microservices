@@ -43,7 +43,7 @@ flowchart LR
     Auth --> AuthDB[(auth_db)]
     Hotels --> HotelsDB[(hotels_db)]
     Booking --> BookingDB[(booking_db)]
-    Reviews --> ReviewsDB[(reviews_db)]
+    Reviews --> ReviewsDB[(MongoDB reviews_db)]
 
     Config[Config Server :8888] -. configuración .-> Auth
     Config -. configuración .-> Hotels
@@ -52,7 +52,7 @@ flowchart LR
     Config -. configuración .-> Gateway
 ```
 
-Los servicios de dominio mantienen bases de datos PostgreSQL independientes. Las entidades JPA pertenecen a cada servicio; la comunicación entre ellos se realiza mediante HTTP o mensajería, no mediante acceso compartido a sus bases de datos. Al registrar una cuenta, Auth la deja sin verificar y publica el evento `auth.verify` después de confirmar la transacción. Notifications consume el evento y envía al usuario un enlace de verificación; el inicio de sesión solo funciona tras completar la verificación. Booking también publica eventos de confirmación y cancelación en RabbitMQ, que Notifications procesa para enviar avisos. Booking obtiene del JWT el usuario asociado a las reservas y usa esa identidad para filtrar las consultas.
+Cada servicio mantiene su propia base de datos: Reviews usa MongoDB y los demás servicios de dominio usan PostgreSQL. Las entidades JPA pertenecen a sus servicios; la comunicación entre ellos se realiza mediante HTTP o mensajería, no mediante acceso compartido a sus bases de datos. Al registrar una cuenta, Auth la deja sin verificar y publica el evento `auth.verify` después de confirmar la transacción. Notifications consume el evento y envía al usuario un enlace de verificación; el inicio de sesión solo funciona tras completar la verificación. Booking también publica eventos de confirmación y cancelación en RabbitMQ, que Notifications procesa para enviar avisos. Booking obtiene del JWT el usuario asociado a las reservas y usa esa identidad para filtrar las consultas.
 
 El Gateway es el punto de entrada previsto para las API en local. El registro, el inicio de sesión y la verificación de correo están exentos de JWT en el filtro del Gateway; las demás rutas requieren un token Bearer válido. El endpoint de importación de ciudades requiere además el rol `ROLE_ADMIN`.
 
@@ -60,7 +60,7 @@ El Gateway es el punto de entrada previsto para las API en local. El registro, e
 
 - **Java 21**, **Spring Boot 3.5.5** y **Spring Cloud 2025.0.0**
 - **Maven** como herramienta de compilación y gestión del reactor multimódulo
-- **Spring Web**, **Spring Data JPA**, **Bean Validation** y **PostgreSQL**
+- **Spring Web**, **Spring Data JPA**, **Spring Data MongoDB**, **Bean Validation**, **PostgreSQL** y **MongoDB**
 - **Spring Security** y **JWT** para autenticación y autorización
 - **Spring Cloud Gateway** para el enrutamiento de API
 - **Spring Cloud OpenFeign** y **Spring `RestClient`** para comunicación HTTP entre servicios
@@ -79,7 +79,7 @@ El Gateway es el punto de entrada previsto para las API en local. El registro, e
 | Gateway Service | `8090` | — |
 | Auth Service | `8083` | `auth_db` |
 | Hotels Service | `8080` | `hotels_db` |
-| Reviews Service | `8081` | `reviews_db` |
+| Reviews Service | `8081` | MongoDB `reviews_db` |
 | Booking Service | `8082` | `booking_db` |
 | Notifications Service | `8084` (sin API pública) | `notifications_db` |
 | Config Server | `8888` | — |
@@ -92,7 +92,7 @@ El detalle de rutas, métodos, autenticación y parámetros está en la [referen
 
 - JDK 21
 - Maven 3.9 o posterior
-- PostgreSQL para ejecutar localmente los servicios de dominio
+- PostgreSQL y MongoDB para ejecutar localmente los servicios de dominio
 - Docker Engine o Docker Desktop para ejecutar la infraestructura local y, opcionalmente, todo el entorno con Compose
 
 Desde la raíz del repositorio, Maven puede compilar y probar todos los módulos:
@@ -126,7 +126,7 @@ La forma recomendada para desarrollar un microservicio es ejecutar el código Ja
    docker compose up -d auth-db rabbitmq redis
    ```
 
-   Para Booking, añade `booking-db` y, si la funcionalidad llama a otros servicios, inicia también `hotels-db` y `reviews-db`. Las bases de datos publican sus puertos locales en `54322` (Hotels), `54323` (Reviews), `54324` (Booking), `54325` (Auth) y `54326` (Notifications). Redis publica `6380` y RabbitMQ `5672`.
+   Para Booking, añade `booking-db` y, si la funcionalidad llama a otros servicios, inicia también `hotels-db` y `reviews-db`. Las bases de datos publican sus puertos locales en `54322` (PostgreSQL Hotels), `27017` (MongoDB Reviews), `54324` (PostgreSQL Booking), `54325` (PostgreSQL Auth) y `54326` (PostgreSQL Notifications). Redis publica `6380` y RabbitMQ `5672`.
 
 3. Inicia Config Server desde la raíz:
 
@@ -142,6 +142,8 @@ La forma recomendada para desarrollar un microservicio es ejecutar el código Ja
 
 Auth, Hotels, Booking, Reviews y Gateway importan la configuración del Config Server de forma obligatoria: inicia Config Server antes que esos servicios y configura `CONFIG_SERVER_URL` si no está en `http://localhost:8888`. La configuración de dominio está en `configserver-service/src/main/resources/config-repo/`. Cuando un servicio se ejecuta con Maven en el host, `SPRING_DATASOURCE_URL` debe apuntar a `localhost` y al puerto publicado por Compose; el Compose usa nombres de servicio y puertos internos únicamente para los contenedores. Auth, Hotels, Booking y Gateway deben utilizar el mismo `JWT_SECRET` para emitir y validar tokens; consulta la [guía de configuración JWT](./docs/JWT-DEV.md).
 
+Reviews obtiene su URI de MongoDB mediante `SPRING_DATA_MONGODB_URI`. Si ejecutas Reviews con Maven en el host, la URI debe apuntar a `localhost:27017`; dentro de Compose, el host de MongoDB es `reviews-db`. En ambos casos debe ser una URI válida que empiece por `mongodb://` o `mongodb+srv://`.
+
 Auth y Hotels se conectan al Redis local mediante `REDIS_HOST` (por defecto, `localhost`) y `REDIS_PORT` (`6380` cuando Redis se ejecuta con el Compose actual). RabbitMQ usa `localhost:5672` desde los servicios ejecutados con Maven. No expongas estos servicios públicamente ni guardes sus credenciales en el repositorio.
 
 Para ejecutar todo el entorno en contenedores, primero genera los JAR porque los Dockerfiles copian los artefactos desde `target/`:
@@ -152,7 +154,7 @@ docker compose build
 docker compose up -d
 ```
 
-Después de modificar código, repite el `package` antes de reconstruir la imagen correspondiente. Para el desarrollo diario es preferible el flujo híbrido anterior.
+Después de modificar código, repite el `package` antes de reconstruir la imagen correspondiente. El Dockerfile de Reviews prepara `/app/logs` con permisos para `appuser`, que necesita escribir el archivo configurado por Logback. Para el desarrollo diario es preferible el flujo híbrido anterior.
 
 ### Caché Redis
 
@@ -187,7 +189,7 @@ El archivo [compose.yaml](./compose.yaml) define la infraestructura y, opcionalm
 | RabbitMQ | `5672` | Conexión AMQP de los servicios |
 | RabbitMQ Management | `15672` | Panel de administración |
 | PostgreSQL Hotels | `54322` | Base `hotels_db` |
-| PostgreSQL Reviews | `54323` | Base `reviews_db` |
+| MongoDB Reviews | `27017` | Base `reviews_db` |
 | PostgreSQL Booking | `54324` | Base `booking_db` |
 | PostgreSQL Auth | `54325` | Base `auth_db` |
 | PostgreSQL Notifications | `54326` | Base `notifications_db` |
