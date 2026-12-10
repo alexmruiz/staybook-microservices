@@ -17,7 +17,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import com.hotelsbook.reviews.entity.ReviewEntity;
 
 @DataMongoTest(properties = "spring.config.import=optional:configserver:")
-@Testcontainers
+@Testcontainers(disabledWithoutDocker = true)
 class ReviewRepositoryTest {
 
     @Container

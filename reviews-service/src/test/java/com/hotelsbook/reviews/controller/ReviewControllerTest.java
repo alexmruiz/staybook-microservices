@@ -132,9 +132,9 @@ class ReviewControllerTest {
         void findById_WhenExists_ShouldReturnStatus200() throws Exception {
             when(reviewService.findById("1")).thenReturn(responseDto);
 
-            mockMvc.perform(get("/api/reviews/{id}", 1L))
+            mockMvc.perform(get("/api/reviews/{id}", "1"))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.id").value(1L));
+                    .andExpect(jsonPath("$.id").value("1"));
 
             verify(reviewService).findById("1");
         }
