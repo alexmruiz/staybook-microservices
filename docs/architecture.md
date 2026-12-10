@@ -54,19 +54,19 @@ Las llamadas de Booking a Hotels y Reviews usan clientes HTTP basados en `RestCl
 
 ## Persistencia
 
-Cada microservicio de dominio mantiene su propia base de datos PostgreSQL:
+Cada microservicio de dominio mantiene su propia base de datos. Reviews usa MongoDB; los demás servicios de dominio usan PostgreSQL:
 
 | Servicio | Base de datos |
 |---|---|
 | Hotels Service | `hotels_db` |
 | Booking Service | `booking_db` |
-| Reviews Service | `reviews_db` |
+| Reviews Service | MongoDB `reviews_db` |
 | Auth Service | `auth_db` |
 | Notifications Service | `notifications_db` |
 
 Las entidades de persistencia pertenecen a su servicio y no se comparten entre microservicios. Notifications no accede a las bases de datos de Booking o Auth. El Gateway y el Config Server no tienen una base de datos de dominio configurada.
 
-En desarrollo local, las cinco bases de datos pueden ejecutarse mediante [compose.yaml](../compose.yaml), que las publica en `localhost:54322` (Hotels), `localhost:54323` (Reviews), `localhost:54324` (Booking), `localhost:54325` (Auth) y `localhost:54326` (Notifications). También es posible usar PostgreSQL instalado en el host, siempre que se ajusten las variables de conexión del servicio correspondiente.
+En desarrollo local, las bases de datos pueden ejecutarse mediante [compose.yaml](../compose.yaml). PostgreSQL se publica en `localhost:54322` (Hotels), `localhost:54324` (Booking), `localhost:54325` (Auth) y `localhost:54326` (Notifications); MongoDB Reviews se publica en `localhost:27017`. También es posible usar la base de datos correspondiente instalada en el host, siempre que se ajusten las variables de conexión del servicio.
 
 ## Puertos locales
 
@@ -89,7 +89,7 @@ El Compose de [compose.yaml](../compose.yaml) define:
 | RabbitMQ | 5672 | Broker AMQP para eventos de Auth y Booking |
 | RabbitMQ Management | 15672 | Panel web |
 | PostgreSQL Hotels | 54322 | Persistencia de Hotels |
-| PostgreSQL Reviews | 54323 | Persistencia de Reviews |
+| MongoDB Reviews | 27017 | Persistencia de Reviews |
 | PostgreSQL Booking | 54324 | Persistencia de Booking |
 | PostgreSQL Auth | 54325 | Persistencia de Auth |
 | PostgreSQL Notifications | 54326 | Persistencia de Notifications |

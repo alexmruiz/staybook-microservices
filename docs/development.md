@@ -9,9 +9,10 @@ Los datos de ejemplo se encuentran en recursos de aplicación:
 | Servicio | Script | Configuración actual |
 |---|---|---|
 | Hotels Service | `hotels-service/src/main/resources/data.sql` | `spring.sql.init.data-locations=classpath:data.sql` |
-| Reviews Service | `reviews-service/src/main/resources/data.sql` | `spring.sql.init.data-locations=classpath:data.sql` |
 
-Los archivos `application-test.properties` de Hotels, Booking, Reviews y Auth configuran una base de datos H2 en memoria y también establecen `spring.sql.init.mode=always`. Algunos tests activan explícitamente el perfil `test`. Por tanto, cuando un contexto de prueba carga esos ajustes, Spring puede ejecutar los scripts SQL disponibles en `src/main/resources`; esto puede interferir con las pruebas que preparan sus propios registros o esperan una base vacía. Notifications configura H2 en `src/test/resources/application.properties`, con `ddl-auto=create-drop`, y desactiva el inicio automático del listener RabbitMQ. Sus pruebas unitarias no necesitan servicios externos; la prueba de integración de configuración inicia RabbitMQ con Testcontainers cuando Docker está disponible y se omite si no lo está.
+Los archivos `application-test.properties` de Hotels, Booking y Auth configuran una base de datos H2 en memoria y establecen `spring.sql.init.mode=always`. Algunos tests activan explícitamente el perfil `test`; cuando cargan esos ajustes, Spring puede ejecutar los scripts SQL disponibles en `src/main/resources`, lo que puede interferir con pruebas que esperan una base vacía. Notifications configura H2 en `src/test/resources/application.properties`, con `ddl-auto=create-drop`, y desactiva el inicio automático del listener RabbitMQ. Sus pruebas unitarias no necesitan servicios externos; la prueba de integración de configuración inicia RabbitMQ con Testcontainers cuando Docker está disponible y se omite si no lo está.
+
+Reviews usa MongoDB, no H2 ni inicialización SQL. Sus pruebas de repositorio arrancan MongoDB 7.0 con Testcontainers y configuran la URI del contenedor dinámicamente.
 
 Como excepción deliberada, `HotelRepositoryTest` desactiva la inicialización SQL con `@DataJpaTest(properties = "spring.sql.init.mode=never")`.
 
@@ -22,7 +23,7 @@ Como excepción deliberada, `HotelRepositoryTest` desactiva la inicialización S
 - Si un servicio necesita datos de demostración al iniciarse localmente, habilitar esa carga en una configuración o perfil de desarrollo explícito, en lugar de depender de ella en todos los entornos.
 - Al investigar errores de unicidad o resultados inesperados, comprobar qué perfil está activo y si se ejecutan scripts de inicialización antes de cada prueba.
 
-Hotels, Booking, Reviews, Auth y Notifications configuran H2 para sus pruebas. H2 facilita pruebas rápidas, pero no reproduce necesariamente todas las diferencias de PostgreSQL. Notifications también tiene una prueba de integración de RabbitMQ con Testcontainers; requiere Docker y se omite si Docker no está disponible.
+Hotels, Booking, Auth y Notifications configuran H2 para sus pruebas. H2 facilita pruebas rápidas, pero no reproduce necesariamente todas las diferencias de PostgreSQL. Reviews prueba el repositorio contra MongoDB con Testcontainers; esas pruebas se omiten si Docker no está disponible. Notifications también tiene una prueba de integración de RabbitMQ con Testcontainers; requiere Docker y se omite si Docker no está disponible.
 
 ## Manejo de errores HTTP
 
@@ -64,7 +65,7 @@ Si un módulo requiere compilar módulos del mismo reactor de los que depende, a
 mvn -pl booking-service -am test
 ```
 
-Ante una violación de unicidad o una prueba que encuentra datos inesperados, comprobar primero la configuración del perfil y la ejecución de `data.sql`. Para evitar dependencia entre pruebas, cada una debería crear los datos que necesita y no depender del orden de ejecución.
+Ante una violación de unicidad o una prueba que encuentra datos inesperados, comprobar primero la configuración del perfil y, cuando corresponda, la ejecución de `data.sql`. Para evitar dependencia entre pruebas, cada una debería crear los datos que necesita y no depender del orden de ejecución.
 
 ## Desarrollo local
 
@@ -83,6 +84,8 @@ mvn -pl auth-service spring-boot:run
 ```
 
 Si el servicio modificado realiza llamadas HTTP o publica eventos, inicia también las bases de datos y servicios que necesite. Para los procesos Java ejecutados en el host, usa `localhost` y los puertos publicados por [compose.yaml](../compose.yaml): `54322` a `54326` para PostgreSQL, `6380` para Redis y `5672` para RabbitMQ. Dentro de Compose se usan los nombres de servicio y los puertos internos, por lo que no se deben copiar esas URLs entre ambos modos de ejecución.
+
+Si ejecutas Reviews con Maven en el host, configura `SPRING_DATA_MONGODB_URI` para MongoDB en `localhost:27017`. Dentro de Compose, Reviews usa el host `reviews-db`; el URI debe empezar por `mongodb://` o `mongodb+srv://`.
 
 El archivo `.env` utilizado por Compose es local y no debe contenerse en Git. Configura los usuarios, contraseñas, nombres de base de datos y `JWT_SECRET` mediante variables de entorno. Auth, Hotels, Booking y Gateway deben compartir el mismo `JWT_SECRET`.
 
@@ -127,6 +130,8 @@ La segunda etiqueta es específica del commit y es preferible a `latest` para id
 
 - Las imágenes de aplicación no incluyen bases de datos, Redis, RabbitMQ ni Mailpit. Configura esos servicios por separado; no pongas credenciales, `JWT_SECRET` ni datos persistentes dentro de la imagen.
 - Los Dockerfiles actuales copian JARs generados por Maven y crean un usuario no privilegiado. El workflow ejecuta las pruebas antes de construir las imágenes a partir de esos mismos artefactos.
+
+El Dockerfile de Reviews crea `/app/logs` y permite que `appuser` escriba allí: Logback guarda `reviews.log` en esa carpeta. Si cambias el Dockerfile o la configuración de logs, reconstruye y recrea ese contenedor con `docker compose up -d --build --force-recreate reviews-service`. Comprueba su estado con `docker compose ps reviews-service` y sus mensajes de arranque con `docker compose logs --tail=50 reviews-service`.
 - La ejecución de CI construye imágenes Linux `amd64`. Si el destino requiere otra arquitectura, configura y valida explícitamente una matriz multi-arquitectura antes de publicar etiquetas compartidas.
 - Las acciones de GitHub Actions están referenciadas por versión mayor para seguir el patrón actual del repositorio. Para entornos con requisitos de cadena de suministro más estrictos, fija cada acción a un SHA completo y automatiza sus actualizaciones.
 - GHCR y GitHub pueden necesitar que el paquete esté vinculado al repositorio para heredar permisos. Revisa permisos y visibilidad del paquete en una primera publicación; no lo hagas público salvo que esa sea la intención.
@@ -139,11 +144,10 @@ La configuración actual no es una configuración de producción:
 |---|---|
 | Hotels Service | `update` |
 | Booking Service | `update` |
-| Reviews Service | `update` |
 | Auth Service | `update` |
 | Notifications Service | `update` |
 
-`update` intenta adaptar el esquema automáticamente, pero no ofrece cambios versionados ni reproducibles entre entornos. Además, no garantiza el orden físico de las columnas: aunque un atributo esté declarado primero en una entidad, Hibernate y la base de datos no aseguran que aparezca primero en la tabla; con `update`, las columnas existentes tampoco se reordenan.
+Reviews usa MongoDB y no configura `spring.jpa.hibernate.ddl-auto`. En los servicios de la tabla, `update` intenta adaptar el esquema automáticamente, pero no ofrece cambios versionados ni reproducibles entre entornos. Además, no garantiza el orden físico de las columnas: aunque un atributo esté declarado primero en una entidad, Hibernate y la base de datos no aseguran que aparezca primero en la tabla; con `update`, las columnas existentes tampoco se reordenan.
 
 El orden de las columnas es principalmente visual y no cambia las claves ni el resultado de las consultas. Si se necesita imponer un orden físico, hay que gestionar el esquema explícitamente mediante SQL o una estrategia de migraciones; no basta con cambiar el orden de los atributos Java. Para que las consultas devuelvan un orden predecible, se deben especificar las columnas en vez de depender de `SELECT *`.
 
