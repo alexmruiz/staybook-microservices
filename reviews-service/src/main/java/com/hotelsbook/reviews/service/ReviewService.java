@@ -40,10 +40,11 @@ public class ReviewService {
 
         ReviewEntity reviewEntity = reviewMapper.toEntity(request);
 
-        if (request.description() != null && userId != null) {
+        if (request.description() != null) {
             reviewEntity.setDescription(request.description());
-            reviewEntity.setUserId(userId);
         }
+
+        reviewEntity.setUserId(userId);
 
         ReviewEntity saved = reviewRepository.save(reviewEntity);
         return reviewMapper.toResponseDto(saved);
