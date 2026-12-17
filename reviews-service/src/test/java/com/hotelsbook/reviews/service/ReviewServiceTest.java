@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 
 import com.hotelsbook.reviews.entity.ReviewEntity;
+import com.hotelsbook.reviews.exception.ReviewCreatedException;
 import com.hotelsbook.reviews.exception.ReviewNotFoundException;
 import com.hotelsbook.reviews.mapper.ReviewMapper;
 import com.hotelsbook.reviews.repository.ReviewRepository;
@@ -49,27 +50,45 @@ class ReviewServiceTest {
 
     @BeforeEach
     void setUp() {
-        review = new ReviewEntity(1L, 3L, 4.00);
-        request = new ReviewRequestDto(1L, 3L, 4.00, "ss");
+        review = new ReviewEntity(3L, 4.00);
+        request = new ReviewRequestDto( 3L, 4.00, "ss");
         response = new ReviewResponseDto("2", 1L, 3L, 4.00, "test", Instant.now());
     }
 
     @Test
     void create_ShouldReturnReviewResponseDto() {
+        Long userId = 5L;
+        when(repository.existsByHotelIdAndUserId(request.hotelId(), userId)).thenReturn(false);
 
         when(mapper.toEntity(request)).thenReturn(review);
         when(repository.save(review)).thenReturn(review);
         when(mapper.toResponseDto(review)).thenReturn(response);
 
-        ReviewResponseDto result = service.create(request);
+        ReviewResponseDto result = service.create(userId, request);
 
         assertNotNull(result);
         assertEquals("2", result.id());
         assertEquals(4.00, result.qualification());
 
+        verify(repository).existsByHotelIdAndUserId(request.hotelId(), userId);
         verify(mapper).toEntity(request);
         verify(repository).save(review);
         verify(mapper).toResponseDto(review);
+    }
+
+    @Test
+    void create_WhenReviewAlreadyExists_ShouldThrowExceptionWithoutSaving() {
+        Long userId = 5L;
+        when(repository.existsByHotelIdAndUserId(request.hotelId(), userId)).thenReturn(true);
+
+        ReviewCreatedException exception = assertThrows(
+                ReviewCreatedException.class,
+                () -> service.create(userId, request));
+
+        assertEquals("Ya se ha creado una reseña de este hotel", exception.getMessage());
+        verify(repository).existsByHotelIdAndUserId(request.hotelId(), userId);
+        verify(mapper, never()).toEntity(any());
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -119,7 +138,7 @@ class ReviewServiceTest {
     @Test
     void update_WhenIdExists_ShouldUpdateAndReturnResponse() {
         String id = "1";
-        ReviewRequestDto requestUpdate = new ReviewRequestDto(2L, 2L, 4.00, "ss");
+        ReviewRequestDto requestUpdate = new ReviewRequestDto(2L, 4.00, "ss");
 
         when(repository.findById(id)).thenReturn(Optional.of(review));
         when(repository.save(any())).thenAnswer(inv -> {
@@ -215,7 +234,7 @@ class ReviewServiceTest {
     @Test
     void getAverageQualification_WhenReviewsExist_ReturnsReviewsAndAverage() {
         Long hotelId = 1L;
-        ReviewEntity secondReview = new ReviewEntity(hotelId, 4L, 2.00);
+        ReviewEntity secondReview = new ReviewEntity(hotelId, 2.00);
         ReviewResponseDto secondResponse = new ReviewResponseDto(
                 "3", hotelId, 4L, 2.00, "segunda reseña", response.createdAt());
         when(repository.findByHotelId(hotelId)).thenReturn(List.of(review, secondReview));
