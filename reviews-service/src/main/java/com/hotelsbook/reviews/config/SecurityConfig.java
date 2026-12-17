@@ -21,6 +21,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,27 +47,38 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
+        authorities.setAuthoritiesClaimName("role");
+        authorities.setAuthorityPrefix(""); // el claim ya trae "ROLE_ADMIN"
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(authorities);
+        return converter;
+    }
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+            JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, "/api/reviews").authenticated()
-                        .requestMatchers(HttpMethod.GET, API).authenticated()
-                        .requestMatchers(HttpMethod.PUT, API).hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, API).hasAuthority("ROLE_ADMIN")
+                        .requestMatchers(HttpMethod.GET, API).authenticated().requestMatchers(HttpMethod.PUT, API)
+                        .hasAuthority("ROLE_ADMIN").requestMatchers(HttpMethod.DELETE, API).hasAuthority("ROLE_ADMIN")
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/api/openapi.yaml",
-                                "/api/paths/**", "/api/components/**")
+                                "/api/paths/**", "/api/components/**", "/api/reviews/hotel/**")
                         .permitAll().anyRequest().authenticated())
-                .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> {
-                }).authenticationEntryPoint((request, response, exception) -> {
-                    log.warn("JWT authentication failed. path={}, exception={}", request.getRequestURI(),
-                            exception.getMessage());
-                    response.setStatus(HttpStatus.UNAUTHORIZED.value());
-                    response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-                    ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
-                            "Token inválido o ausente");
-                    new ObjectMapper().writeValue(response.getWriter(), problem);
-                }));
+                .oauth2ResourceServer(
+                        oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+                                .authenticationEntryPoint((request, response, exception) -> {
+                                    log.warn("JWT authentication failed. path={}, exception={}",
+                                            request.getRequestURI(), exception.getMessage());
+                                    response.setStatus(HttpStatus.UNAUTHORIZED.value());
+                                    response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+                                    ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED,
+                                            "Token inválido o ausente");
+                                    new ObjectMapper().writeValue(response.getWriter(), problem);
+                                }));
 
         return http.build();
     }
