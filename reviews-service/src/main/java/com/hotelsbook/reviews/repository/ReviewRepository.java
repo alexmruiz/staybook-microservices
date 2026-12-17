@@ -9,4 +9,6 @@ import com.hotelsbook.reviews.entity.ReviewEntity;
 public interface ReviewRepository extends MongoRepository<ReviewEntity, String> {
 
     List<ReviewEntity> findByHotelId(Long hotelId);
+
+    boolean existsByHotelIdAndUserId(Long hotelId, Long userId);
 }
