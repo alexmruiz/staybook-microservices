@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 
 import java.time.Instant;
 import java.util.List;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -32,7 +34,13 @@ import com.hotelsbook.reviews.dto.response.ReviewResponseDto;
 import com.hotelsbook.reviews.exception.ReviewNotFoundException;
 import com.hotelsbook.reviews.service.ReviewService;
 
-@WebMvcTest(ReviewController.class)
+@WebMvcTest(
+        controllers = ReviewController.class,
+        properties = {
+                "spring.config.name=controller-test",
+                "spring.config.import=optional:configserver:",
+                "jwt.secret=test-secret-key-for-controller-tests"
+        })
 class ReviewControllerTest {
 
     @Autowired
@@ -49,7 +57,7 @@ class ReviewControllerTest {
 
     @BeforeEach
     void setUp() {
-        requestDto = new ReviewRequestDto(5L, 1L, 4.00, "ss");
+        requestDto = new ReviewRequestDto(5L, 4.00, "ss");
         responseDto = new ReviewResponseDto("1", 5L, 5L, 4.00, "test", Instant.now());
     }
 
@@ -60,9 +68,10 @@ class ReviewControllerTest {
         @Test
         @DisplayName("Debe retornar HTTP 201 Created y el objeto creado")
         void create_ShouldReturnStatus201() throws Exception {
-            when(reviewService.create(any(ReviewRequestDto.class))).thenReturn(responseDto);
+            when(reviewService.create(any(Long.class), any(ReviewRequestDto.class))).thenReturn(responseDto);
 
             mockMvc.perform(post("/api/reviews")
+                    .with(jwt().jwt(jwt -> jwt.claim("userId", 5L)))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(requestDto)))
                     .andExpect(status().isCreated())
@@ -70,7 +79,7 @@ class ReviewControllerTest {
                     .andExpect(jsonPath("$.qualification").value(4))
                     .andExpect(jsonPath("$.hotelId").value(5));
 
-            verify(reviewService).create(any(ReviewRequestDto.class));
+            verify(reviewService).create(eq(5L), any(ReviewRequestDto.class));
         }
     }
 
@@ -83,7 +92,7 @@ class ReviewControllerTest {
         void findAll_ShouldReturnStatus200AndList() throws Exception {
             when(reviewService.findAll()).thenReturn(List.of(responseDto));
 
-            mockMvc.perform(get("/api/reviews"))
+            mockMvc.perform(get("/api/reviews").with(jwt()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.size()").value(1))
                     .andExpect(jsonPath("$[0].id").value(1));
@@ -101,7 +110,7 @@ class ReviewControllerTest {
         void findByHotelId_WhenExists_ShouldReturnList() throws Exception {
             when(reviewService.findByHotelId(5L)).thenReturn(List.of(responseDto));
 
-            mockMvc.perform(get("/api/reviews/hotel/{hotelId}", 5))
+            mockMvc.perform(get("/api/reviews/hotel/{hotelId}", 5).with(jwt()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.size()").value(1))
                     .andExpect(jsonPath("$[0].hotelId").value(5));
@@ -114,7 +123,7 @@ class ReviewControllerTest {
         void findByHotelId_WhenNoReviews_ReturnsEmpty() throws Exception {
             when(reviewService.findByHotelId(99L)).thenReturn(List.of());
 
-            mockMvc.perform(get("/api/reviews/hotel/{hotelId}", 99))
+            mockMvc.perform(get("/api/reviews/hotel/{hotelId}", 99).with(jwt()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.size()").value(0));
 
@@ -132,7 +141,7 @@ class ReviewControllerTest {
         void findById_WhenExists_ShouldReturnStatus200() throws Exception {
             when(reviewService.findById("1")).thenReturn(responseDto);
 
-            mockMvc.perform(get("/api/reviews/{id}", "1"))
+            mockMvc.perform(get("/api/reviews/{id}", "1").with(jwt()))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.id").value("1"));
 
@@ -144,7 +153,7 @@ class ReviewControllerTest {
         void findById_WhenDoesNotExist_ShouldReturnStatus404() throws Exception {
             when(reviewService.findById("99")).thenThrow(new ReviewNotFoundException("Reseña no encontrada"));
 
-            mockMvc.perform(get("/api/reviews/{id}", "99"))
+            mockMvc.perform(get("/api/reviews/{id}", "99").with(jwt()))
                     .andExpect(status().isNotFound());
 
             verify(reviewService).findById("99");
@@ -161,6 +170,7 @@ class ReviewControllerTest {
             when(reviewService.update(eq("1"), any(ReviewRequestDto.class))).thenReturn(responseDto);
 
             mockMvc.perform(put("/api/reviews/{id}", "1")
+                    .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN")))
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(objectMapper.writeValueAsString(requestDto)))
                     .andExpect(status().isOk())
@@ -180,7 +190,8 @@ class ReviewControllerTest {
             String id = "1";
             doNothing().when(reviewService).delete(id);
 
-            mockMvc.perform(delete("/api/reviews/{id}", id))
+            mockMvc.perform(delete("/api/reviews/{id}", id)
+                    .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                     .andExpect(status().isNoContent());
 
             verify(reviewService).delete(id);
@@ -192,7 +203,8 @@ class ReviewControllerTest {
             String id = "99";
             doThrow(new ReviewNotFoundException("No se encontró la reseña")).when(reviewService).delete(id);
 
-            mockMvc.perform(delete("/api/reviews/{id}", id))
+            mockMvc.perform(delete("/api/reviews/{id}", id)
+                    .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                     .andExpect(status().isNotFound());
 
             verify(reviewService).delete(id);

@@ -2,9 +2,12 @@ package com.hotelsbook.reviews.controller;
 
 import java.util.List;
 
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.hotelsbook.reviews.dto.request.ReviewRequestDto;
 import com.hotelsbook.reviews.dto.response.ReviewResponseDto;
@@ -25,8 +28,8 @@ public class ReviewController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ReviewResponseDto create(@Valid @RequestBody ReviewRequestDto request) {
-        return reviewService.create(request);
+    public ReviewResponseDto create(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ReviewRequestDto request) {
+        return reviewService.create(userId(jwt), request);
     }
 
     @GetMapping("/{id}")
@@ -40,8 +43,7 @@ public class ReviewController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ReviewResponseDto> update(
-            @PathVariable String id,
+    public ResponseEntity<ReviewResponseDto> update(@PathVariable String id,
             @Valid @RequestBody ReviewRequestDto request) {
         return ResponseEntity.ok(reviewService.update(id, request));
     }
@@ -58,8 +60,17 @@ public class ReviewController {
     }
 
     @GetMapping("/hotel/{hotelId}/summary")
-        public ResponseEntity<ReviewSummaryResponseDto> getAverageQualification(@PathVariable("hotelId") Long hotelId) {
+    public ResponseEntity<ReviewSummaryResponseDto> getAverageQualification(@PathVariable("hotelId") Long hotelId) {
         return ResponseEntity.ok(reviewService.getAverageQualification(hotelId));
     }
 
-}   
+    private Long userId(Jwt jwt) {
+        Object claim = jwt == null ? null : jwt.getClaim("userId");
+        if (claim instanceof Number number) {
+            return number.longValue();
+        }
+
+        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "JWT sin claim userId válido");
+    }
+
+}
