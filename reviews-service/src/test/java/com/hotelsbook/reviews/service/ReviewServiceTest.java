@@ -69,6 +69,7 @@ class ReviewServiceTest {
         assertNotNull(result);
         assertEquals("2", result.id());
         assertEquals(4.00, result.qualification());
+        assertEquals(request.description(), review.getDescription());
 
         verify(repository).existsByHotelIdAndUserId(request.hotelId(), userId);
         verify(mapper).toEntity(request);
@@ -155,6 +156,7 @@ class ReviewServiceTest {
 
         assertNotNull(result);
         assertEquals(2L, result.hotelId());
+        assertEquals(requestUpdate.description(), review.getDescription());
 
         verify(repository).findById(id);
         verify(repository).save(review);
