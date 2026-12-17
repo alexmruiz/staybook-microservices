@@ -17,6 +17,13 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    @ExceptionHandler(ReviewCreatedException.class)
+    public ProblemDetail handleReviewCreated(ReviewCreatedException ex) {
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST,
+                ex.getMessage());
+    }
+
     // Captura errores cuando NO se encuentra un recurso (RuntimeException de "no
     // encontrado")
     @ExceptionHandler(ReviewNotFoundException.class)
