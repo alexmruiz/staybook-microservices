@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -31,6 +32,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hotelsbook.reviews.dto.request.ReviewRequestDto;
 import com.hotelsbook.reviews.dto.response.ReviewResponseDto;
+import com.hotelsbook.reviews.dto.response.ReviewSummaryResponseDto;
 import com.hotelsbook.reviews.exception.ReviewNotFoundException;
 import com.hotelsbook.reviews.service.ReviewService;
 
@@ -81,6 +83,18 @@ class ReviewControllerTest {
 
             verify(reviewService).create(eq(5L), any(ReviewRequestDto.class));
         }
+
+        @Test
+        @DisplayName("Debe retornar HTTP 401 si el JWT no tiene un userId numérico")
+        void create_WhenJwtHasNoNumericUserId_ShouldReturnStatus401() throws Exception {
+            mockMvc.perform(post("/api/reviews")
+                    .with(jwt())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(objectMapper.writeValueAsString(requestDto)))
+                    .andExpect(status().isUnauthorized());
+
+            verifyNoInteractions(reviewService);
+        }
     }
 
     @Nested
@@ -130,6 +144,27 @@ class ReviewControllerTest {
             verify(reviewService).findByHotelId(99L);
         }
 
+    }
+
+    @Nested
+    @DisplayName("GET /api/reviews/hotel/{hotelId}/summary")
+    class AverageQualificationTests {
+
+        @Test
+        @DisplayName("Debe retornar las reseñas del hotel y su calificación media")
+        void getAverageQualification_ShouldReturnSummary() throws Exception {
+            ReviewSummaryResponseDto summary = new ReviewSummaryResponseDto(List.of(responseDto), 4.00);
+            when(reviewService.getAverageQualification(5L)).thenReturn(summary);
+
+            mockMvc.perform(get("/api/reviews/hotel/{hotelId}/summary", 5).with(jwt()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.reviews.size()").value(1))
+                    .andExpect(jsonPath("$.reviews[0].id").value("1"))
+                    .andExpect(jsonPath("$.reviews[0].hotelId").value(5))
+                    .andExpect(jsonPath("$.averageQualification").value(4.00));
+
+            verify(reviewService).getAverageQualification(5L);
+        }
     }
 
     @Nested
