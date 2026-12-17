@@ -37,7 +37,7 @@ public class JwtService {
 
         return Jwts.builder()
             .setSubject(userDetails.getUsername()) // 'sub': Identificador del usuario (email)
-            .claim("role", role)                // 'role': Claim personalizado pedido en la tarea
+            .claim("role", role)               
             .claim("userId", userId)
             .setIssuedAt(new Date(System.currentTimeMillis())) // Fecha de creación
             .setExpiration(new Date(System.currentTimeMillis() + jwtExpiration)) // 'exp': Expiración

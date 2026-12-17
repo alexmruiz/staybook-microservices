@@ -2,7 +2,7 @@ openapi: 3.0.0
 info:
   title: Reviews Service API
   version: 1.0.0
-  description: API para la gestión de reseñas (reviews)
+  description: API para la gestión de reseñas. La mayoría de operaciones requieren JWT; las consultas por hotel son públicas.
 
 servers:
   - url: http://localhost:8081
@@ -21,3 +21,10 @@ paths:
     $ref: './paths/review-controller.yaml#/reviewsByHotelId'
   /api/reviews/hotel/{hotelId}/summary:
     $ref: './paths/review-controller.yaml#/reviewSummary'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

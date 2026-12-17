@@ -27,9 +27,8 @@ public class ReviewEntity {
     public ReviewEntity() {
     }
 
-    public ReviewEntity(Long hotelId, Long userId, Double qualification) {
+    public ReviewEntity(Long hotelId, Double qualification) {
         this.hotelId = hotelId;
-        this.userId = userId;
         this.qualification = qualification;
     }
 

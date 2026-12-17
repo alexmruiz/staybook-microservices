@@ -91,6 +91,7 @@ services:
     environment:
       CONFIG_SERVER_URL: http://configserver-service:8888
       SPRING_DATA_MONGODB_URI: mongodb://${REVIEWS_DB_USER}:${REVIEWS_DB_PASSWORD}@reviews-db:27017/${REVIEWS_DB_NAME}?authSource=admin
+      JWT_SECRET: ${JWT_SECRET}
     depends_on:
       configserver-service:
         condition: service_healthy

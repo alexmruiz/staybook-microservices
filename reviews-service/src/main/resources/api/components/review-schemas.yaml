@@ -9,20 +9,19 @@ ReviewRequestDto:
     qualification:
       type: number
       format: double
+      nullable: true
       description: Calificación del hotel entre 0.0 y 5.0
       example: 4.5
   required:
     - hotelId
-    - qualification
 
 ReviewResponseDto:
   type: object
   properties:
     id:
-      type: integer
-      format: int64
-      description: Identificador único autogenerado de la reseña
-      example: 1
+      type: string
+      description: Identificador MongoDB de la reseña
+      example: 507f1f77bcf86cd799439011
     hotelId:
       type: integer
       format: int64

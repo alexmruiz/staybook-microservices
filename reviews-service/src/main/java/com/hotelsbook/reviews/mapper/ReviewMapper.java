@@ -12,7 +12,6 @@ public class ReviewMapper {
     public ReviewEntity toEntity(ReviewRequestDto requestDto) {
         return new ReviewEntity(
             requestDto.hotelId(),
-            requestDto.userId(),
             requestDto.qualification()
         );
     }

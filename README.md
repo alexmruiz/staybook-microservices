@@ -12,7 +12,7 @@ StayBook modela un flujo de reservas mediante microservicios independientes: cat
 |---|---|
 | **Hotels Service** | Gestiona hoteles, ciudades y servicios; consulta reseñas para ofrecer detalles y valoraciones agregadas. |
 | **Booking Service** | Consulta disponibilidad y gestiona la creación, consulta, confirmación y cancelación de reservas; usa el JWT para asignar el usuario y filtrar las consultas. |
-| **Reviews Service** | Gestiona reseñas y proporciona consultas por hotel y resúmenes de valoraciones. |
+| **Reviews Service** | Gestiona reseñas y proporciona consultas por hotel y resúmenes de valoraciones. Crear una reseña requiere JWT y su autor se obtiene del claim `userId`; cada usuario puede crear una reseña por hotel. Leer, actualizar y eliminar una reseña por ID y listar todas requiere JWT; actualizar y eliminar requiere además `ROLE_ADMIN`. Las consultas por hotel y sus resúmenes son públicas. |
 | **Auth Service** | Registra usuarios, requiere verificar el correo antes de permitir el inicio de sesión, emite JWT y permite consultar o actualizar el perfil propio. Incluye una consulta interna de resumen de usuario para Notifications. |
 | **Notifications Service** | Consume eventos de verificación de cuenta y de reserva confirmada o cancelada, registra los eventos procesados y envía correos mediante SMTP. |
 | **Gateway Service** | Enruta las solicitudes a los servicios y comprueba los JWT de las rutas protegidas. |
@@ -54,7 +54,7 @@ flowchart LR
 
 Cada servicio mantiene su propia base de datos: Reviews usa MongoDB y los demás servicios de dominio usan PostgreSQL. Las entidades JPA pertenecen a sus servicios; la comunicación entre ellos se realiza mediante HTTP o mensajería, no mediante acceso compartido a sus bases de datos. Al registrar una cuenta, Auth la deja sin verificar y publica el evento `auth.verify` después de confirmar la transacción. Notifications consume el evento y envía al usuario un enlace de verificación; el inicio de sesión solo funciona tras completar la verificación. Booking también publica eventos de confirmación y cancelación en RabbitMQ, que Notifications procesa para enviar avisos. Booking obtiene del JWT el usuario asociado a las reservas y usa esa identidad para filtrar las consultas.
 
-El Gateway es el punto de entrada previsto para las API en local. El registro, el inicio de sesión y la verificación de correo están exentos de JWT en el filtro del Gateway; las demás rutas requieren un token Bearer válido. El endpoint de importación de ciudades requiere además el rol `ROLE_ADMIN`.
+El Gateway es el punto de entrada previsto para las API en local. El registro, el inicio de sesión y la verificación de correo están exentos de JWT en el filtro del Gateway; las demás rutas requieren un token Bearer válido. El endpoint de importación de ciudades requiere además el rol `ROLE_ADMIN`. Reviews también aplica autorización cuando se accede directamente al servicio: las consultas por hotel son públicas, la creación requiere JWT y la actualización y eliminación requieren `ROLE_ADMIN`.
 
 ## Tecnologías
 
@@ -103,6 +103,8 @@ mvn -B clean verify
 
 Como Auth, Hotels, Booking, Reviews y Gateway requieren Config Server al arrancar, mantenlo disponible en `http://localhost:8888` antes de ejecutar pruebas que carguen sus contextos de Spring. Notifications no usa Config Server.
 
+Las pruebas de Reviews generan un informe JaCoCo en `reviews-service/target/site/jacoco/`.
+
 Para trabajar en un módulo concreto:
 
 ```bash
@@ -140,7 +142,7 @@ La forma recomendada para desarrollar un microservicio es ejecutar el código Ja
    mvn -pl auth-service spring-boot:run
    ```
 
-Auth, Hotels, Booking, Reviews y Gateway importan la configuración del Config Server de forma obligatoria: inicia Config Server antes que esos servicios y configura `CONFIG_SERVER_URL` si no está en `http://localhost:8888`. La configuración de dominio está en `configserver-service/src/main/resources/config-repo/`. Cuando un servicio se ejecuta con Maven en el host, `SPRING_DATASOURCE_URL` debe apuntar a `localhost` y al puerto publicado por Compose; el Compose usa nombres de servicio y puertos internos únicamente para los contenedores. Auth, Hotels, Booking y Gateway deben utilizar el mismo `JWT_SECRET` para emitir y validar tokens; consulta la [guía de configuración JWT](./docs/JWT-DEV.md).
+Auth, Hotels, Booking, Reviews y Gateway importan la configuración del Config Server de forma obligatoria: inicia Config Server antes que esos servicios y configura `CONFIG_SERVER_URL` si no está en `http://localhost:8888`. La configuración de dominio está en `configserver-service/src/main/resources/config-repo/`. Cuando un servicio se ejecuta con Maven en el host, `SPRING_DATASOURCE_URL` debe apuntar a `localhost` y al puerto publicado por Compose; el Compose usa nombres de servicio y puertos internos únicamente para los contenedores. Auth, Hotels, Booking, Reviews y Gateway deben utilizar el mismo `JWT_SECRET` para emitir y validar tokens; Reviews valida la firma HS256 y lee del JWT los claims `userId` y `role`. Consulta la [guía de configuración JWT](./docs/JWT-DEV.md).
 
 Reviews obtiene su URI de MongoDB mediante `SPRING_DATA_MONGODB_URI`. Si ejecutas Reviews con Maven en el host, la URI debe apuntar a `localhost:27017`; dentro de Compose, el host de MongoDB es `reviews-db`. En ambos casos debe ser una URI válida que empiece por `mongodb://` o `mongodb+srv://`.
 

@@ -2,12 +2,14 @@ package com.hotelsbook.reviews.service;
 
 import java.util.List;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import com.hotelsbook.reviews.dto.request.ReviewRequestDto;
 import com.hotelsbook.reviews.dto.response.ReviewResponseDto;
 import com.hotelsbook.reviews.dto.response.ReviewSummaryResponseDto;
 import com.hotelsbook.reviews.entity.ReviewEntity;
+import com.hotelsbook.reviews.exception.ReviewCreatedException;
 import com.hotelsbook.reviews.exception.ReviewNotFoundException;
 import com.hotelsbook.reviews.mapper.ReviewMapper;
 import com.hotelsbook.reviews.repository.ReviewRepository;
@@ -30,12 +32,19 @@ public class ReviewService {
      * @param request ReviewRequestDto
      * @return ReviewResponseDto
      */
-    public ReviewResponseDto create(ReviewRequestDto request) {
+    public ReviewResponseDto create(Long userId, ReviewRequestDto request) {
+
+        if (reviewRepository.existsByHotelIdAndUserId(request.hotelId(), userId)) {
+            throw new ReviewCreatedException("Ya se ha creado una reseña de este hotel");
+        }
+
         ReviewEntity reviewEntity = reviewMapper.toEntity(request);
 
         if (request.description() != null) {
             reviewEntity.setDescription(request.description());
         }
+
+        reviewEntity.setUserId(userId);
 
         ReviewEntity saved = reviewRepository.save(reviewEntity);
         return reviewMapper.toResponseDto(saved);
@@ -70,6 +79,7 @@ public class ReviewService {
      * @param ReviewRequestDto request
      * @return ReviewResponseDto
      */
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public ReviewResponseDto update(String id, ReviewRequestDto request) {
         ReviewEntity existReview = reviewRepository.findById(id)
                 .orElseThrow(() -> new ReviewNotFoundException("Reseña no encontrada"));
@@ -91,6 +101,7 @@ public class ReviewService {
      * 
      * @param id
      */
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
     public void delete(String id) {
         boolean existsReview = reviewRepository.existsById(id);
 
