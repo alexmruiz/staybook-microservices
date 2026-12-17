@@ -61,12 +61,13 @@ public class SecurityConfig {
             JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.requestMatchers(HttpMethod.POST, "/api/reviews").authenticated()
+                .authorizeHttpRequests(auth -> auth.requestMatchers("/api/reviews/hotel/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/reviews").authenticated()
                         .requestMatchers(HttpMethod.GET, API).authenticated().requestMatchers(HttpMethod.PUT, API)
                         .hasAuthority("ROLE_ADMIN").requestMatchers(HttpMethod.DELETE, API).hasAuthority("ROLE_ADMIN")
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html", "/api/openapi.yaml",
-                                "/api/paths/**", "/api/components/**", "/api/reviews/hotel/**")
+                                "/api/paths/**", "/api/components/**")
                         .permitAll().anyRequest().authenticated())
                 .oauth2ResourceServer(
                         oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))

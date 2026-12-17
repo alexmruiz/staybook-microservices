@@ -3,7 +3,9 @@ reviews:
     tags:
       - Reseñas
     summary: Crear una reseña
-    description: Crea y guarda una nueva reseña en la base de datos
+    description: Crea una reseña. El autor se obtiene del claim userId del JWT y cada usuario solo puede crear una reseña por hotel.
+    security:
+      - bearerAuth: []
     requestBody:
       required: true
       content:
@@ -18,13 +20,17 @@ reviews:
             schema:
               $ref: '../components/review-schemas.yaml#/ReviewResponseDto'
       '400':
-        description: Datos de entrada no válidos
+        description: Datos no válidos o el usuario ya creó una reseña para este hotel
+      '401':
+        description: Falta un JWT válido o no contiene un claim userId válido
 
   get:
     tags:
       - Reseñas
     summary: Obtener todas las reseñas
-    description: Devuelve una lista con todas las reseñas registradas
+    description: Devuelve todas las reseñas registradas. Requiere autenticación.
+    security:
+      - bearerAuth: []
     responses:
       '200':
         description: Lista de reseñas obtenida con éxito
@@ -34,13 +40,16 @@ reviews:
               type: array
               items:
                 $ref: '../components/review-schemas.yaml#/ReviewResponseDto'
+      '401':
+        description: Falta un JWT válido
 
 reviewsByHotelId:
   get:
     tags:
       - Reseñas
     summary: Obtener reseñas por hotel
-    description: Devuelve las reseñas asociadas al hotel indicado.
+    description: Devuelve las reseñas asociadas al hotel indicado. No requiere autenticación.
+    security: []
     parameters:
       - name: hotelId
         in: path
@@ -66,7 +75,8 @@ reviewSummary:
     tags:
       - Reseñas
     summary: Obtener resumen de valoraciones de un hotel
-    description: Devuelve las reseñas y la valoración media; Hotels Service consume esta operación.
+    description: Devuelve las reseñas y la valoración media; Hotels Service consume esta operación. No requiere autenticación.
+    security: []
     parameters:
       - name: hotelId
         in: path
@@ -90,15 +100,17 @@ reviewById:
     tags:
       - Reseñas
     summary: Obtener reseña por ID
-    description: Devuelve una reseña específica por su identificador
+    description: Devuelve una reseña específica por su identificador. Requiere autenticación.
+    security:
+      - bearerAuth: []
     parameters:
       - name: id
         in: path
         required: true
         description: ID de la reseña
         schema:
-          type: integer
-          format: int64
+          type: string
+          description: Identificador MongoDB de la reseña
     responses:
       '200':
         description: Reseña encontrada
@@ -108,20 +120,24 @@ reviewById:
               $ref: '../components/review-schemas.yaml#/ReviewResponseDto'
       '404':
         description: Reseña no encontrada
+      '401':
+        description: Falta un JWT válido
 
   put:
     tags:
       - Reseñas
     summary: Actualizar una reseña
-    description: Actualiza los datos de una reseña existente
+    description: Actualiza una reseña existente. Requiere JWT con el rol ROLE_ADMIN.
+    security:
+      - bearerAuth: []
     parameters:
       - name: id
         in: path
         required: true
         description: ID de la reseña
         schema:
-          type: integer
-          format: int64
+          type: string
+          description: Identificador MongoDB de la reseña
     requestBody:
       required: true
       content:
@@ -139,22 +155,32 @@ reviewById:
         description: Datos de petición no válidos
       '404':
         description: Reseña no encontrada
+      '401':
+        description: Falta un JWT válido
+      '403':
+        description: El usuario autenticado no tiene el rol ROLE_ADMIN
 
   delete:
     tags:
       - Reseñas
     summary: Eliminar una reseña
-    description: Elimina una reseña por su ID
+    description: Elimina una reseña por su ID. Requiere JWT con el rol ROLE_ADMIN.
+    security:
+      - bearerAuth: []
     parameters:
       - name: id
         in: path
         required: true
         description: ID de la reseña
         schema:
-          type: integer
-          format: int64
+          type: string
+          description: Identificador MongoDB de la reseña
     responses:
       '204':
         description: Reseña eliminada correctamente
       '404':
         description: Reseña no encontrada
+      '401':
+        description: Falta un JWT válido
+      '403':
+        description: El usuario autenticado no tiene el rol ROLE_ADMIN

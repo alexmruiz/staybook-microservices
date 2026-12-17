@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hotelsbook.reviews.controller.ReviewController;
 import com.hotelsbook.reviews.dto.request.ReviewRequestDto;
 import com.hotelsbook.reviews.dto.response.ReviewResponseDto;
+import com.hotelsbook.reviews.dto.response.ReviewSummaryResponseDto;
 import com.hotelsbook.reviews.service.ReviewService;
 
 @WebMvcTest(
@@ -69,6 +71,17 @@ class SecurityConfigTest {
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(reviewService);
+    }
+
+    @Test
+    void hotelSummary_withoutAuthentication_isPublic() throws Exception {
+        when(reviewService.getAverageQualification(5L))
+                .thenReturn(new ReviewSummaryResponseDto(List.of(), null));
+
+        mockMvc.perform(get("/api/reviews/hotel/{hotelId}/summary", 5))
+                .andExpect(status().isOk());
+
+        verify(reviewService).getAverageQualification(5L);
     }
 
     @Test
