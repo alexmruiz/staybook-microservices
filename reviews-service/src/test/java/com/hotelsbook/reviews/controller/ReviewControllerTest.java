@@ -24,6 +24,10 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -102,16 +106,24 @@ class ReviewControllerTest {
     class FindAllTests {
 
         @Test
-        @DisplayName("Debe retornar HTTP 200 OK con la lista de reseñas")
-        void findAll_ShouldReturnStatus200AndList() throws Exception {
-            when(reviewService.findAll()).thenReturn(List.of(responseDto));
+        @DisplayName("Debe retornar HTTP 200 OK con una página de reseñas")
+        void findAll_ShouldReturnStatus200AndPage() throws Exception {
+            Pageable pageable = PageRequest.of(0, 10);
+            Page<ReviewResponseDto> page = new PageImpl<>(List.of(responseDto), pageable, 1);
+            when(reviewService.findAll(any(Pageable.class))).thenReturn(page);
 
-            mockMvc.perform(get("/api/reviews").with(jwt()))
+            mockMvc.perform(get("/api/reviews")
+                    .param("page", "0")
+                    .param("size", "10")
+                    .with(jwt()))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.size()").value(1))
-                    .andExpect(jsonPath("$[0].id").value(1));
+                    .andExpect(jsonPath("$.content.length()").value(1))
+                    .andExpect(jsonPath("$.content[0].id").value("1"))
+                    .andExpect(jsonPath("$.totalElements").value(1))
+                    .andExpect(jsonPath("$.number").value(0))
+                    .andExpect(jsonPath("$.size").value(10));
 
-            verify(reviewService).findAll();
+            verify(reviewService).findAll(any(Pageable.class));
         }
     }
 
