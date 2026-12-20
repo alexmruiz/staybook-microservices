@@ -2,9 +2,11 @@ package com.hotelsbook.services.com_hotelsbook_services.controller;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.hotelsbook.services.com_hotelsbook_services.dto.request.HotelFilterRequestDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.request.HotelRequestDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.response.HotelDetailResponseDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.response.HotelResponseDto;
@@ -39,9 +42,10 @@ public class HotelController {
     }
 
     @GetMapping
-    public Page<HotelResponseDto> findAll(Pageable pageable)
-    {
-        return service.findAll(pageable);
+    public Page<HotelResponseDto> search(
+            @Valid @ModelAttribute HotelFilterRequestDto filter,
+            @PageableDefault(size = 20, sort = "name") Pageable pageable) {
+        return service.search(filter, pageable);
     }
 
     @GetMapping("/{id}")

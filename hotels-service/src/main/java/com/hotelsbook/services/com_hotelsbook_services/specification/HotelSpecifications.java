@@ -1,0 +1,84 @@
+package com.hotelsbook.services.com_hotelsbook_services.specification;
+
+import java.util.Locale;
+
+import jakarta.persistence.criteria.Join;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
+
+import org.springframework.data.jpa.domain.Specification;
+
+import com.hotelsbook.services.com_hotelsbook_services.dto.request.HotelFilterRequestDto;
+import com.hotelsbook.services.com_hotelsbook_services.entity.Amenity;
+import com.hotelsbook.services.com_hotelsbook_services.entity.Hotel;
+import com.hotelsbook.services.com_hotelsbook_services.entity.RoomType;
+import com.hotelsbook.services.com_hotelsbook_services.entity.RoomTypeName;
+
+public final class HotelSpecifications {
+
+    private HotelSpecifications() {
+    }
+
+    public static Specification<Hotel> hasStars(Integer stars) {
+        return (root, query, cb) -> stars == null ? null : cb.equal(root.get("stars"), stars);
+    }
+
+    public static Specification<Hotel> inCity(Long cityId) {
+        return (root, query, cb) -> cityId == null ? null : cb.equal(root.get("address").get("city").get("id"), cityId);
+    }
+
+    public static Specification<Hotel> hasAmenity(Long amenityId) {
+        return (root, query, cb) -> {
+            if (amenityId == null) {
+                return null;
+            }
+
+            Join<Hotel, Amenity> amenity = root.join("amenities", JoinType.INNER);
+            query.distinct(true);
+            return cb.equal(amenity.get("id"), amenityId);
+        };
+    }
+
+    public static Specification<Hotel> nameContains(String name) {
+        return (root, query, cb) -> {
+            if (name == null || name.isBlank()) {
+                return null;
+            }
+
+            String pattern = "%" + name.trim().toLowerCase(Locale.ROOT) + "%";
+            return cb.like(cb.lower(root.<String>get("name")), pattern);
+        };
+    }
+
+    public static Specification<Hotel> hasSuite(Boolean hasSuite) {
+        return (root, query, cb) -> {
+            if (hasSuite == null) {
+                return null;
+            }
+
+            Subquery<Integer> suiteQuery = query.subquery(Integer.class);
+            Root<RoomType> roomType = suiteQuery.from(RoomType.class);
+            suiteQuery.select(cb.literal(1))
+                    .where(
+                            cb.equal(roomType.get("hotel"), root),
+                            cb.equal(roomType.get("type"), RoomTypeName.SUITE));
+
+            return hasSuite ? cb.exists(suiteQuery) : cb.not(cb.exists(suiteQuery));
+        };
+    }
+
+    public static Specification<Hotel> fromFilter(HotelFilterRequestDto filter) {
+        if (filter == null) {
+            return (root, query, cb) -> cb.conjunction();
+        }
+
+        Specification<Hotel> specification = (root, query, cb) -> cb.conjunction();
+        return specification.and(hasStars(filter.stars()))
+                .and(inCity(filter.cityId()))
+                .and(hasAmenity(filter.amenityId()))
+                .and(nameContains(filter.name()))
+                .and(hasSuite(filter.hasSuite()));
+    }
+}
+
