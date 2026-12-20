@@ -52,7 +52,7 @@ flowchart LR
     Config -. configuración .-> Gateway
 ```
 
-Cada servicio mantiene su propia base de datos: Reviews usa MongoDB y los demás servicios de dominio usan PostgreSQL. Las entidades JPA pertenecen a sus servicios; la comunicación entre ellos se realiza mediante HTTP o mensajería, no mediante acceso compartido a sus bases de datos. Al registrar una cuenta, Auth la deja sin verificar y publica el evento `auth.verify` después de confirmar la transacción. Notifications consume el evento y envía al usuario un enlace de verificación; el inicio de sesión solo funciona tras completar la verificación. Booking también publica eventos de confirmación y cancelación en RabbitMQ, que Notifications procesa para enviar avisos. Booking obtiene del JWT el usuario asociado a las reservas y usa esa identidad para filtrar las consultas.
+Cada servicio mantiene su propia base de datos: Reviews usa MongoDB y los demás servicios de dominio usan PostgreSQL. Las entidades JPA pertenecen a sus servicios; la comunicación entre ellos se realiza mediante HTTP o mensajería, no mediante acceso compartido a sus bases de datos. Hotels, Booking, Auth y Notifications gestionan sus esquemas PostgreSQL con migraciones Flyway independientes en `src/main/resources/db/migration`; Hibernate usa `ddl-auto=validate` para comprobarlos. En una base vacía se aplica la migración `V1` del servicio. Para una base existente, hay que comprobar que el esquema coincide antes de registrarlo con un baseline, ya que el baseline de versión 1 marca V1 como aplicada sin ejecutar su SQL. Reviews usa MongoDB y no Flyway. Al registrar una cuenta, Auth la deja sin verificar y publica el evento `auth.verify` después de confirmar la transacción. Notifications consume el evento y envía al usuario un enlace de verificación; el inicio de sesión solo funciona tras completar la verificación. Booking también publica eventos de confirmación y cancelación en RabbitMQ, que Notifications procesa para enviar avisos. Booking obtiene del JWT el usuario asociado a las reservas y usa esa identidad para filtrar las consultas.
 
 El Gateway es el punto de entrada previsto para las API en local. El registro, el inicio de sesión y la verificación de correo están exentos de JWT en el filtro del Gateway; las demás rutas requieren un token Bearer válido. El endpoint de importación de ciudades requiere además el rol `ROLE_ADMIN`. Reviews también aplica autorización cuando se accede directamente al servicio: las consultas por hotel son públicas, la creación requiere JWT y la actualización y eliminación requieren `ROLE_ADMIN`.
 
@@ -61,6 +61,7 @@ El Gateway es el punto de entrada previsto para las API en local. El registro, e
 - **Java 21**, **Spring Boot 3.5.5** y **Spring Cloud 2025.0.0**
 - **Maven** como herramienta de compilación y gestión del reactor multimódulo
 - **Spring Web**, **Spring Data JPA**, **Spring Data MongoDB**, **Bean Validation**, **PostgreSQL** y **MongoDB**
+- **Flyway** para versionar los esquemas PostgreSQL de cada servicio
 - **Spring Security** y **JWT** para autenticación y autorización
 - **Spring Cloud Gateway** para el enrutamiento de API
 - **Spring Cloud OpenFeign** y **Spring `RestClient`** para comunicación HTTP entre servicios
@@ -223,7 +224,7 @@ El workflow de [publicación de imágenes](./.github/workflows/publish-images.ym
 
 Las imágenes publicadas contienen los siete servicios de StayBook; PostgreSQL, Redis, RabbitMQ y Mailpit siguen siendo dependencias externas y no se publican desde este workflow. La visibilidad inicial de los paquetes de GHCR puede ser privada: revisa los ajustes del paquete antes de compartirlo o desplegarlo desde otro entorno.
 
-Antes de un despliegue productivo todavía habría que definir, entre otros aspectos, migraciones versionadas de base de datos, gestión segura de secretos y una orquestación completa del entorno. Más notas y decisiones están en la carpeta [docs](./docs/).
+Ya existen migraciones Flyway iniciales para Hotels, Booking, Auth y Notifications. Antes de un despliegue productivo todavía hay que validar esas migraciones y el procedimiento de baseline para bases existentes, además de definir gestión segura de secretos y una orquestación completa del entorno. Más notas y decisiones están en la carpeta [docs](./docs/).
 
 ## Autor
 
