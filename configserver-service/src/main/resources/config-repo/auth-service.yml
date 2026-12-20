@@ -15,12 +15,18 @@ spring:
   # Configuracion de la base de datos
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/auth_db}
+    password: root
+    username: postgres
     driver-class-name: org.postgresql.Driver
+  flyway:
+      enabled: true
+      locations: classpath:db/migration
+      #baseline-on-migrate: true
 
   # Configuracion de Hibernate
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
       naming:
         implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyJpaImpl
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
@@ -29,7 +35,7 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
     open-in-view: false
-    defer-datasource-initialization: true
+    #defer-datasource-initialization: true
 
   # spring.sql.init.mode: always
   web:
