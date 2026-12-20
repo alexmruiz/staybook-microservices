@@ -8,9 +8,10 @@ Los datos de ejemplo se encuentran en recursos de aplicación:
 
 | Servicio | Script | Configuración actual |
 |---|---|---|
-| Hotels Service | `hotels-service/src/main/resources/data.sql` | `spring.sql.init.data-locations=classpath:data.sql` |
+| Hotels Service | `hotels-service/src/main/resources/data.sql` | Está en recursos; la configuración principal no activa SQL init. El perfil de pruebas establece `spring.sql.init.mode=always`. |
+| Booking Service | `booking-service/src/main/resources/data.sql` | Datos de disponibilidad de ejemplo; los perfiles de prueba activan SQL init. |
 
-Los archivos `application-test.properties` de Hotels, Booking y Auth configuran una base de datos H2 en memoria y establecen `spring.sql.init.mode=always`. Algunos tests activan explícitamente el perfil `test`; cuando cargan esos ajustes, Spring puede ejecutar los scripts SQL disponibles en `src/main/resources`, lo que puede interferir con pruebas que esperan una base vacía. Notifications configura H2 en `src/test/resources/application.properties`, con `ddl-auto=create-drop`, y desactiva el inicio automático del listener RabbitMQ. Sus pruebas unitarias no necesitan servicios externos; la prueba de integración de configuración inicia RabbitMQ con Testcontainers cuando Docker está disponible y se omite si no lo está.
+Los archivos `application-test.properties` de Hotels, Booking y Auth configuran una base de datos H2 en memoria y establecen `spring.sql.init.mode=always`. Algunos tests activan explícitamente el perfil `test`; cuando cargan esos ajustes, Spring puede ejecutar los scripts SQL disponibles en `src/main/resources`, lo que puede interferir con pruebas que esperan una base vacía. Notifications configura H2 en `src/test/resources/application.properties`, con `ddl-auto=create-drop` y Flyway desactivado, y desactiva el inicio automático del listener RabbitMQ. Sus pruebas unitarias no necesitan servicios externos; la prueba de integración de configuración inicia RabbitMQ con Testcontainers cuando Docker está disponible y se omite si no lo está.
 
 Reviews usa MongoDB, no H2 ni inicialización SQL. El test de carga del contexto configura una URI válida y desactiva la creación automática de índices, por lo que comprueba el cableado de Spring sin necesitar un MongoDB real. Los tests del repositorio sí arrancan MongoDB 7.0 con Testcontainers y configuran dinámicamente la URI del contenedor.
 
@@ -83,7 +84,7 @@ mvn -pl auth-service test
 mvn -pl auth-service spring-boot:run
 ```
 
-Si el servicio modificado realiza llamadas HTTP o publica eventos, inicia también las bases de datos y servicios que necesite. Para los procesos Java ejecutados en el host, usa `localhost` y los puertos publicados por [compose.yaml](../compose.yaml): `54322` a `54326` para PostgreSQL, `6380` para Redis y `5672` para RabbitMQ. Dentro de Compose se usan los nombres de servicio y los puertos internos, por lo que no se deben copiar esas URLs entre ambos modos de ejecución.
+Si el servicio modificado realiza llamadas HTTP o publica eventos, inicia también las bases de datos y servicios que necesite. Para los procesos Java ejecutados en el host, usa `localhost` y los puertos publicados por [compose.yaml](../compose.yaml): `54322` a `54326` para PostgreSQL, `6380` para Redis y `5672` para RabbitMQ. El `.env` de Compose no se carga automáticamente en una ejecución local de Maven o VS Code: configura también allí las variables `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. Dentro de Compose se usan los nombres de servicio y los puertos internos, por lo que no se deben copiar esas URLs entre ambos modos de ejecución.
 
 Si ejecutas Reviews con Maven en el host, configura `SPRING_DATA_MONGODB_URI` para MongoDB en `localhost:27017`. Dentro de Compose, Reviews usa el host `reviews-db`; el URI debe empezar por `mongodb://` o `mongodb+srv://`.
 
@@ -142,16 +143,25 @@ La configuración actual no es una configuración de producción:
 
 | Servicio | `spring.jpa.hibernate.ddl-auto` |
 |---|---|
-| Hotels Service | `update` |
-| Booking Service | `update` |
-| Auth Service | `update` |
-| Notifications Service | `update` |
+| Hotels Service | `validate` |
+| Booking Service | `validate` |
+| Auth Service | `validate` |
+| Notifications Service | `validate` |
 
-Reviews usa MongoDB y no configura `spring.jpa.hibernate.ddl-auto`. En los servicios de la tabla, `update` intenta adaptar el esquema automáticamente, pero no ofrece cambios versionados ni reproducibles entre entornos. Además, no garantiza el orden físico de las columnas: aunque un atributo esté declarado primero en una entidad, Hibernate y la base de datos no aseguran que aparezca primero en la tabla; con `update`, las columnas existentes tampoco se reordenan.
+Reviews usa MongoDB y no configura `spring.jpa.hibernate.ddl-auto`. Hotels, Booking, Auth y Notifications usan Flyway y `validate`. Hibernate no garantiza el orden físico de las columnas: aunque un atributo esté declarado primero en una entidad, no se asegura que aparezca primero en la tabla.
 
 El orden de las columnas es principalmente visual y no cambia las claves ni el resultado de las consultas. Si se necesita imponer un orden físico, hay que gestionar el esquema explícitamente mediante SQL o una estrategia de migraciones; no basta con cambiar el orden de los atributos Java. Para que las consultas devuelvan un orden predecible, se deben especificar las columnas en vez de depender de `SELECT *`.
 
-No hay migraciones Flyway o Liquibase configuradas actualmente. Antes de desplegar con datos persistentes, conviene definir una estrategia de migraciones versionadas y usar perfiles de configuración separados para desarrollo, pruebas y producción. No se debe presentar la configuración actual de inicialización o de generación de esquema como preparada para producción.
+Los servicios PostgreSQL mantienen migraciones independientes en `src/main/resources/db/migration`:
+
+| Servicio | Migración inicial | Esquema creado |
+|---|---|---|
+| Hotels | `V1__create_hotel_catalog_schema.sql` | Ciudades, direcciones, hoteles, amenities, tipos de habitación y `hotel_services` |
+| Booking | `V1__initial_schema.sql` | Reservas y disponibilidad |
+| Auth | `V1__initial_schema.sql` | Usuarios y tokens de verificación |
+| Notifications | `V1__create_processed_events.sql` | Eventos procesados |
+
+Una base vacía ejecuta la migración `V1`. Si una base ya tiene un esquema creado por Hibernate, primero hay que comprobar que coincide con la migración inicial y registrar el baseline de forma deliberada. El baseline de versión 1 marca V1 como aplicada y no ejecuta su SQL. No habilites `baseline-on-migrate` indiscriminadamente en entornos compartidos o de producción. Hibernate está configurado con `ddl-auto=validate`; no crea tablas ni reemplaza las migraciones.
 
 ## Notifications y comunicación con Auth
 

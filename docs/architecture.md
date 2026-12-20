@@ -2,7 +2,7 @@
 
 ## Visión general
 
-StayBook es una aplicación de reservas de hoteles formada por servicios independientes de catálogo, reservas, reseñas, autenticación y notificaciones. Los servicios síncronos se comunican mediante HTTP y exponen sus API públicas a través de un API Gateway. Notifications está preparado para la futura comunicación asíncrona mediante RabbitMQ. El proyecto también incluye un servidor de configuración.
+StayBook es una aplicación de reservas de hoteles formada por servicios independientes de catálogo, reservas, reseñas, autenticación y notificaciones. Los servicios síncronos se comunican mediante HTTP y exponen sus API públicas a través de un API Gateway. Auth y Booking publican eventos en RabbitMQ; Notifications consume los eventos de verificación y de reservas para enviar correos. El proyecto también incluye un servidor de configuración.
 
 ```text
                          ┌────────────────────┐
@@ -65,6 +65,8 @@ Cada microservicio de dominio mantiene su propia base de datos. Reviews usa Mong
 | Notifications Service | `notifications_db` |
 
 Las entidades de persistencia pertenecen a su servicio y no se comparten entre microservicios. Notifications no accede a las bases de datos de Booking o Auth. El Gateway y el Config Server no tienen una base de datos de dominio configurada.
+
+Hotels, Booking, Auth y Notifications gestionan su esquema PostgreSQL con migraciones Flyway propias, almacenadas en `src/main/resources/db/migration`; cada servicio modifica exclusivamente su propia base. Hibernate usa `ddl-auto=validate` para comprobar el esquema. Las bases vacías ejecutan su migración inicial `V1`; las bases existentes requieren verificar el esquema antes de registrar un baseline, porque baselinar en versión 1 marca V1 como aplicada sin ejecutar su SQL. Reviews usa MongoDB, por lo que no utiliza Flyway.
 
 En desarrollo local, las bases de datos pueden ejecutarse mediante [compose.yaml](../compose.yaml). PostgreSQL se publica en `localhost:54322` (Hotels), `localhost:54324` (Booking), `localhost:54325` (Auth) y `localhost:54326` (Notifications); MongoDB Reviews se publica en `localhost:27017`. También es posible usar la base de datos correspondiente instalada en el host, siempre que se ajusten las variables de conexión del servicio.
 
