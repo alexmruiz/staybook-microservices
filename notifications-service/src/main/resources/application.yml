@@ -1,0 +1,6 @@
+spring:
+  application:
+    # Identificador lógico del servicio (usado por descubrimiento, logs y Config Server)
+    name: notifications-service
+  config:
+    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
