@@ -104,12 +104,14 @@ El DTO actual de creación de reservas también incluye `userId` en el cuerpo de
 | Método | Ruta | Descripción |
 |---|---|---|
 | `POST` | `/api/reviews` | Crea una reseña. |
-| `GET` | `/api/reviews` | Devuelve todas las reseñas. |
+| `GET` | `/api/reviews` | Devuelve una página de reseñas, ordenada por fecha de creación descendente. |
 | `GET` | `/api/reviews/{id}` | Devuelve una reseña por su identificador. |
 | `GET` | `/api/reviews/hotel/{hotelId}` | Devuelve las reseñas asociadas a un hotel. |
 | `GET` | `/api/reviews/hotel/{hotelId}/summary` | Devuelve el resumen de valoraciones de un hotel; Hotels Service lo consume mediante OpenFeign. |
 | `PUT` | `/api/reviews/{id}` | Actualiza una reseña. |
 | `DELETE` | `/api/reviews/{id}` | Elimina una reseña. |
+
+`GET /api/reviews` acepta los parámetros `page` (desde `0`), `size` (por defecto `20`, máximo `100`) y `sort`. El orden por defecto es `createdAt,desc`. La respuesta incluye las reseñas en `content` y los metadatos de paginación, como `number`, `size`, `totalElements` y `totalPages`. Ejemplo: `/api/reviews?page=0&size=20&sort=createdAt,desc`.
 
 ## Notifications Service
 
