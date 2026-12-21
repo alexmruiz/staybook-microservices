@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -30,10 +31,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 
 import com.hotelsbook.services.com_hotelsbook_services.client.ReviewsClient;
 import com.hotelsbook.services.com_hotelsbook_services.dto.request.AddressRequestDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.request.CityRequestDto;
+import com.hotelsbook.services.com_hotelsbook_services.dto.request.HotelFilterRequestDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.request.HotelRequestDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.request.RoomTypeRequestDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.response.HotelDetailResponseDto;
@@ -247,6 +250,28 @@ class HotelServiceTest {
 
             verify(repository).findAll(pageable);
             verify(mapper, never()).toResponseDto(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("Test para search()")
+    class SearchTest {
+
+        @Test
+        void search_WithFilters_ShouldQueryRepositoryAndMapResults() {
+            HotelFilterRequestDto filter = new HotelFilterRequestDto(5, 2L, 3L, "Grand", true);
+            Pageable pageable = PageRequest.of(1, 10);
+            Page<Hotel> hotelPage = new PageImpl<>(List.of(hotel), pageable, 11);
+            when(repository.findAll(any(Specification.class), eq(pageable))).thenReturn(hotelPage);
+            when(mapper.toResponseDto(hotel)).thenReturn(response);
+
+            Page<HotelResponseDto> result = service.search(filter, pageable);
+
+            assertNotNull(result);
+            assertEquals(11, result.getTotalElements());
+            assertEquals(List.of(response), result.getContent());
+            verify(repository).findAll(any(Specification.class), eq(pageable));
+            verify(mapper).toResponseDto(hotel);
         }
     }
 
