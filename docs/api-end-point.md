@@ -55,7 +55,7 @@ Las consultas paginadas aceptan `page` (índice desde cero), `size` y `sort` (po
 | Método | Ruta | Descripción |
 |---|---|---|
 | `POST` | `/api/hotels` | Crea un hotel. |
-| `GET` | `/api/hotels` | Devuelve una página de hoteles. |
+| `GET` | `/api/hotels` | Devuelve una página de hoteles, aplicando los filtros opcionales `stars`, `cityId`, `amenityId`, `name` y `hasSuite`. |
 | `GET` | `/api/hotels/{id}` | Devuelve un hotel por su identificador. |
 | `GET` | `/api/hotels/{id}/details` | Devuelve el hotel con sus reseñas y la valoración media. |
 | `PUT` | `/api/hotels/{id}` | Actualiza un hotel. |
@@ -72,6 +72,8 @@ Las consultas paginadas aceptan `page` (índice desde cero), `size` y `sort` (po
 | `GET` | `/api/amenities/{id}` | Devuelve un amenity por su identificador. |
 | `PUT` | `/api/amenities/{id}` | Actualiza un amenity. |
 | `DELETE` | `/api/amenities/{id}` | Elimina un amenity. |
+
+En `GET /api/hotels`, `name` busca coincidencias parciales sin distinguir mayúsculas; `hasSuite=true` exige que el hotel tenga una habitación `SUITE` y `hasSuite=false` la excluye. Los filtros se pueden combinar con `page`, `size` y `sort`.
 
 ## Booking Service
 
