@@ -1,5 +1,6 @@
 package com.hotelsbook.services.com_hotelsbook_services.specification;
 
+import java.util.List;
 import java.util.Locale;
 
 import jakarta.persistence.criteria.Join;
@@ -28,15 +29,15 @@ public final class HotelSpecifications {
         return (root, query, cb) -> cityId == null ? null : cb.equal(root.get("address").get("city").get("id"), cityId);
     }
 
-    public static Specification<Hotel> hasAmenity(Long amenityId) {
+    public static Specification<Hotel> hasAmenities(List<Long> amenitiesId) {
         return (root, query, cb) -> {
-            if (amenityId == null) {
+            if (amenitiesId.isEmpty() || amenitiesId == null) {
                 return null;
             }
 
             Join<Hotel, Amenity> amenity = root.join("amenities", JoinType.INNER);
             query.distinct(true);
-            return cb.equal(amenity.get("id"), amenityId);
+            return amenity.<Long>get("id").in(amenitiesId);
         };
     }
 
@@ -76,7 +77,7 @@ public final class HotelSpecifications {
         Specification<Hotel> specification = (root, query, cb) -> cb.conjunction();
         return specification.and(hasStars(filter.stars()))
                 .and(inCity(filter.cityId()))
-                .and(hasAmenity(filter.amenityId()))
+                .and(hasAmenities(filter.amenitiesId()))
                 .and(nameContains(filter.name()))
                 .and(hasSuite(filter.hasSuite()));
     }
