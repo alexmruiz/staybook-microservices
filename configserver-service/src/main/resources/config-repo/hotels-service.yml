@@ -18,6 +18,9 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
       timeout: 2s
+    web:
+      pageable:
+        max-page-size: 50
   
   flyway:
       enabled: true
