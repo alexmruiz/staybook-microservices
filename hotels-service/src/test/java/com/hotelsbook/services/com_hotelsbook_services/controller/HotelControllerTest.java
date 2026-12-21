@@ -118,7 +118,7 @@ class HotelControllerTest {
         mockMvc.perform(get("/api/hotels")
                 .param("stars", "5")
                 .param("cityId", "7")
-                .param("amenityId", "3")
+                .param("amenitiesId", "3")
                 .param("name", "Grand")
                 .param("hasSuite", "true"))
                 .andExpect(status().isOk())
@@ -129,7 +129,7 @@ class HotelControllerTest {
         ArgumentCaptor<HotelFilterRequestDto> filterCaptor = ArgumentCaptor.forClass(HotelFilterRequestDto.class);
         verify(service).search(filterCaptor.capture(), any(Pageable.class));
         org.assertj.core.api.Assertions.assertThat(filterCaptor.getValue())
-                .isEqualTo(new HotelFilterRequestDto(5, 7L, 3L, "Grand", true));
+                .isEqualTo(new HotelFilterRequestDto(5, 7L, List.of(3L), "Grand", true));
     }
 
     @Test

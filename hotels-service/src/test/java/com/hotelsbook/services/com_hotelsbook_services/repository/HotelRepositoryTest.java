@@ -92,7 +92,7 @@ class HotelRepositoryTest {
         withoutWifi.addRoomType(new RoomType(RoomTypeName.SUITE, 1, withoutWifi));
         hotelRepository.save(withoutWifi);
 
-        HotelFilterRequestDto filter = new HotelFilterRequestDto(5, madrid.getId(), wifi.getId(), "GRAND", true);
+        HotelFilterRequestDto filter = new HotelFilterRequestDto(5, madrid.getId(), List.of(1L), "GRAND", true);
 
         Page<Hotel> result = hotelRepository.findAll(
                 HotelSpecifications.fromFilter(filter),
@@ -162,7 +162,7 @@ class HotelRepositoryTest {
                 "Barcelona Grand Hotel", "Madrid Grand Suites");
         assertPageNames(new HotelFilterRequestDto(null, madrid.getId(), null, null, null),
                 "Madrid Budget Inn", "Madrid Central", "Madrid Grand Suites");
-        assertPageNames(new HotelFilterRequestDto(null, null, wifi.getId(), null, null),
+        assertPageNames(new HotelFilterRequestDto(null, null, List.of(wifi.getId()), null, null),
                 "Barcelona Grand Hotel", "Madrid Central", "Madrid Grand Suites");
         assertPageNames(new HotelFilterRequestDto(null, null, null, "GRAND", null),
                 "Barcelona Grand Hotel", "Madrid Grand Suites");
@@ -225,7 +225,7 @@ class HotelRepositoryTest {
         statistics.clear();
 
         Specification<Hotel> filter = HotelSpecifications.fromFilter(
-                new HotelFilterRequestDto(null, null, wifiId, null, null));
+                new HotelFilterRequestDto(null, null, List.of(wifiId), null, null));
         Pageable pageable = PageRequest.of(0, 20);
 
         try {

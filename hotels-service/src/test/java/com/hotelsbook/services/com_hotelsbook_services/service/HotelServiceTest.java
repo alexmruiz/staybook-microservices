@@ -259,7 +259,7 @@ class HotelServiceTest {
 
         @Test
         void search_WithFilters_ShouldQueryRepositoryAndMapResults() {
-            HotelFilterRequestDto filter = new HotelFilterRequestDto(5, 2L, 3L, "Grand", true);
+            HotelFilterRequestDto filter = new HotelFilterRequestDto(5, 2L, List.of(3L), "Grand", true);
             Pageable pageable = PageRequest.of(1, 10);
             Page<Hotel> hotelPage = new PageImpl<>(List.of(hotel), pageable, 11);
             when(repository.findAll(any(Specification.class), eq(pageable))).thenReturn(hotelPage);
