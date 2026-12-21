@@ -31,7 +31,7 @@ public final class HotelSpecifications {
 
     public static Specification<Hotel> hasAmenities(List<Long> amenitiesId) {
         return (root, query, cb) -> {
-            if (amenitiesId.isEmpty() || amenitiesId == null) {
+            if (amenitiesId == null || amenitiesId.isEmpty()) {
                 return null;
             }
 
