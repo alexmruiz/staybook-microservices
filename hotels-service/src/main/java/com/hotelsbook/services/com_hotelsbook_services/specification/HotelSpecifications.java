@@ -35,9 +35,14 @@ public final class HotelSpecifications {
                 return null;
             }
 
-            Join<Hotel, Amenity> amenity = root.join("amenities", JoinType.INNER);
-            query.distinct(true);
-            return amenity.<Long>get("id").in(amenitiesId);
+            Subquery<Long> matchingAmenityCount = query.subquery(Long.class);
+            Root<Hotel> hotelWithAmenities = matchingAmenityCount.from(Hotel.class);
+            Join<Hotel, Amenity> amenity = hotelWithAmenities.join("amenities", JoinType.INNER);
+            matchingAmenityCount.select(cb.countDistinct(amenity.get("id")))
+                    .where(cb.equal(hotelWithAmenities.get("id"), root.get("id")), amenity.get("id").in(amenitiesId));
+
+            long distinctAmenityCount = amenitiesId.stream().distinct().count();
+            return cb.equal(matchingAmenityCount, distinctAmenityCount);
         };
     }
 
@@ -60,10 +65,8 @@ public final class HotelSpecifications {
 
             Subquery<Integer> suiteQuery = query.subquery(Integer.class);
             Root<RoomType> roomType = suiteQuery.from(RoomType.class);
-            suiteQuery.select(cb.literal(1))
-                    .where(
-                            cb.equal(roomType.get("hotel"), root),
-                            cb.equal(roomType.get("type"), RoomTypeName.SUITE));
+            suiteQuery.select(cb.literal(1)).where(cb.equal(roomType.get("hotel"), root),
+                    cb.equal(roomType.get("type"), RoomTypeName.SUITE));
 
             return hasSuite ? cb.exists(suiteQuery) : cb.not(cb.exists(suiteQuery));
         };
@@ -75,11 +78,8 @@ public final class HotelSpecifications {
         }
 
         Specification<Hotel> specification = (root, query, cb) -> cb.conjunction();
-        return specification.and(hasStars(filter.stars()))
-                .and(inCity(filter.cityId()))
-                .and(hasAmenities(filter.amenitiesId()))
-                .and(nameContains(filter.name()))
+        return specification.and(hasStars(filter.stars())).and(inCity(filter.cityId()))
+                .and(hasAmenities(filter.amenitiesId())).and(nameContains(filter.name()))
                 .and(hasSuite(filter.hasSuite()));
     }
 }
-
