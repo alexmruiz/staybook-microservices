@@ -175,6 +175,21 @@ class HotelRepositoryTest {
     }
 
     @Test
+    void findAll_WithMultipleAmenities_ShouldRequireEverySelectedAmenity() {
+        City madrid = cityRepository.save(new City("Madrid", "España"));
+        Amenity wifi = amenityRepository.save(new Amenity("Wi-Fi", "Internet"));
+        Amenity pool = amenityRepository.save(new Amenity("Piscina", "Piscina exterior"));
+
+        createHotel("Hotel con ambas", madrid, 4, List.of(wifi, pool), RoomTypeName.DOUBLE);
+        createHotel("Hotel solo Wi-Fi", madrid, 4, List.of(wifi), RoomTypeName.DOUBLE);
+        createHotel("Hotel solo piscina", madrid, 4, List.of(pool), RoomTypeName.DOUBLE);
+
+        assertPageNames(
+                new HotelFilterRequestDto(null, null, List.of(wifi.getId(), pool.getId()), null, null),
+                "Hotel con ambas");
+    }
+
+    @Test
     void findAll_WithConsecutivePages_ShouldKeepCorrectTotalAndNonOverlappingResults() {
         City madrid = cityRepository.save(new City("Madrid", "España"));
         for (int i = 1; i <= 5; i++) {
