@@ -39,12 +39,16 @@ hotels:
         schema:
           type: integer
           format: int64
-      - name: amenityId
+      - name: amenitiesId
         in: query
-        description: Identificador de un amenity que debe tener el hotel
+        description: Identificadores de amenities; el hotel debe tener todos los seleccionados. Repite el parámetro para indicar varios.
+        style: form
+        explode: true
         schema:
-          type: integer
-          format: int64
+          type: array
+          items:
+            type: integer
+            format: int64
       - name: name
         in: query
         description: Texto parcial del nombre (búsqueda sin distinguir mayúsculas)
