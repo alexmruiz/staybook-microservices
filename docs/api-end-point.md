@@ -50,7 +50,7 @@ Notifications llama directamente a Auth mediante OpenFeign y envía la cabecera 
 
 ## Hotels Service
 
-Las consultas paginadas aceptan `page` (índice desde cero), `size` y `sort` (por ejemplo, `sort=name,asc`).
+Las consultas paginadas aceptan `page` (índice desde cero), `size` y `sort` (por ejemplo, `sort=name,asc`). En `GET /api/hotels`, el tamaño predeterminado es `20`, el máximo es `50` y el orden predeterminado es `name,asc`.
 Para filtrar por varias comodidades, repite `amenitiesId` en la consulta; por ejemplo: `/api/hotels?amenitiesId=1&amenitiesId=2`. Solo se devuelven hoteles que tengan ambas.
 
 | Método | Ruta | Descripción |
