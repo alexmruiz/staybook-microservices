@@ -3,7 +3,9 @@ package com.hotelsbook.services.com_hotelsbook_services.controller;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -24,15 +26,18 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.mockito.ArgumentCaptor;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hotelsbook.services.com_hotelsbook_services.config.SecurityConfig;
 import com.hotelsbook.services.com_hotelsbook_services.dto.request.AddressRequestDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.request.CityRequestDto;
+import com.hotelsbook.services.com_hotelsbook_services.dto.request.HotelFilterRequestDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.request.HotelRequestDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.request.RoomTypeRequestDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.response.AmenityResponseDto;
@@ -105,18 +110,71 @@ class HotelControllerTest {
     }
 
     @Test
-    void findAll_ShouldReturn200OkAndList() throws Exception {
+    void search_ShouldBindFiltersAndReturn200Ok() throws Exception {
         Pageable pageable = PageRequest.of(0, 10);
         Page<HotelResponseDto> page = new PageImpl<>(List.of(response), pageable, 1);
-        when(service.findAll(any(Pageable.class))).thenReturn(page);
+        when(service.search(any(HotelFilterRequestDto.class), any(Pageable.class))).thenReturn(page);
 
-        mockMvc.perform(get("/api/hotels"))
+        mockMvc.perform(get("/api/hotels")
+                .param("stars", "5")
+                .param("cityId", "7")
+                .param("amenitiesId", "3")
+                .param("name", "Grand")
+                .param("hasSuite", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content.size()").value(1))
                 .andExpect(jsonPath("$.content[0].id").value(1))
                 .andExpect(jsonPath("$.content[0].name").value("Hotel Gran Vía"));
 
-        verify(service).findAll(any(Pageable.class));
+        ArgumentCaptor<HotelFilterRequestDto> filterCaptor = ArgumentCaptor.forClass(HotelFilterRequestDto.class);
+        verify(service).search(filterCaptor.capture(), any(Pageable.class));
+        org.assertj.core.api.Assertions.assertThat(filterCaptor.getValue())
+                .isEqualTo(new HotelFilterRequestDto(5, 7L, List.of(3L), "Grand", true));
+    }
+
+    @Test
+    void search_WithUnknownSortProperty_ShouldReturn400() throws Exception {
+        PropertyReferenceException exception = mock(PropertyReferenceException.class);
+        when(exception.getPropertyName()).thenReturn("foo");
+        when(service.search(any(HotelFilterRequestDto.class), any(Pageable.class)))
+                .thenThrow(exception);
+
+        mockMvc.perform(get("/api/hotels").param("sort", "foo"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail")
+                        .value("No existe la propiedad 'foo' para ordenar los resultados"));
+
+        verify(service).search(any(HotelFilterRequestDto.class), any(Pageable.class));
+    }
+
+    @Test
+    void search_WithStarsOutsideAllowedRange_ShouldReturn400() throws Exception {
+        mockMvc.perform(get("/api/hotels").param("stars", "9"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail")
+                        .value("Los datos enviados en la petición no son válidos"));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void search_WithNonBooleanHasSuite_ShouldReturn400() throws Exception {
+        mockMvc.perform(get("/api/hotels").param("hasSuite", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail")
+                        .value("Los datos enviados en la petición no son válidos"));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void search_WithNameLongerThan50Characters_ShouldReturn400() throws Exception {
+        mockMvc.perform(get("/api/hotels").param("name", "a".repeat(51)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail")
+                        .value("Los datos enviados en la petición no son válidos"));
+
+        verifyNoInteractions(service);
     }
 
     @Test

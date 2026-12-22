@@ -50,12 +50,13 @@ Notifications llama directamente a Auth mediante OpenFeign y envía la cabecera 
 
 ## Hotels Service
 
-Las consultas paginadas aceptan `page` (índice desde cero), `size` y `sort` (por ejemplo, `sort=name,asc`).
+Las consultas paginadas aceptan `page` (índice desde cero), `size` y `sort` (por ejemplo, `sort=name,asc`). En `GET /api/hotels`, el tamaño predeterminado es `20`, el máximo es `50` y el orden predeterminado es `name,asc`.
+Para filtrar por varias comodidades, repite `amenitiesId` en la consulta; por ejemplo: `/api/hotels?amenitiesId=1&amenitiesId=2`. Solo se devuelven hoteles que tengan ambas.
 
 | Método | Ruta | Descripción |
 |---|---|---|
 | `POST` | `/api/hotels` | Crea un hotel. |
-| `GET` | `/api/hotels` | Devuelve una página de hoteles. |
+| `GET` | `/api/hotels` | Devuelve una página de hoteles, aplicando los filtros opcionales `stars`, `cityId`, `amenitiesId`, `name` y `hasSuite`. Si se indican varias comodidades, el hotel debe tenerlas todas. |
 | `GET` | `/api/hotels/{id}` | Devuelve un hotel por su identificador. |
 | `GET` | `/api/hotels/{id}/details` | Devuelve el hotel con sus reseñas y la valoración media. |
 | `PUT` | `/api/hotels/{id}` | Actualiza un hotel. |
@@ -72,6 +73,8 @@ Las consultas paginadas aceptan `page` (índice desde cero), `size` y `sort` (po
 | `GET` | `/api/amenities/{id}` | Devuelve un amenity por su identificador. |
 | `PUT` | `/api/amenities/{id}` | Actualiza un amenity. |
 | `DELETE` | `/api/amenities/{id}` | Elimina un amenity. |
+
+En `GET /api/hotels`, `name` busca coincidencias parciales sin distinguir mayúsculas; `hasSuite=true` exige que el hotel tenga una habitación `SUITE` y `hasSuite=false` la excluye. Los filtros se pueden combinar con `page`, `size` y `sort`.
 
 ## Booking Service
 
@@ -102,12 +105,14 @@ El DTO actual de creación de reservas también incluye `userId` en el cuerpo de
 | Método | Ruta | Descripción |
 |---|---|---|
 | `POST` | `/api/reviews` | Crea una reseña. |
-| `GET` | `/api/reviews` | Devuelve todas las reseñas. |
+| `GET` | `/api/reviews` | Devuelve una página de reseñas, ordenada por fecha de creación descendente. |
 | `GET` | `/api/reviews/{id}` | Devuelve una reseña por su identificador. |
 | `GET` | `/api/reviews/hotel/{hotelId}` | Devuelve las reseñas asociadas a un hotel. |
 | `GET` | `/api/reviews/hotel/{hotelId}/summary` | Devuelve el resumen de valoraciones de un hotel; Hotels Service lo consume mediante OpenFeign. |
 | `PUT` | `/api/reviews/{id}` | Actualiza una reseña. |
 | `DELETE` | `/api/reviews/{id}` | Elimina una reseña. |
+
+`GET /api/reviews` acepta los parámetros `page` (desde `0`), `size` (por defecto `20`, máximo `100`) y `sort`. El orden por defecto es `createdAt,desc`. La respuesta incluye las reseñas en `content` y los metadatos de paginación, como `number`, `size`, `totalElements` y `totalPages`. Ejemplo: `/api/reviews?page=0&size=20&sort=createdAt,desc`.
 
 ## Notifications Service
 

@@ -2,6 +2,7 @@ package com.hotelsbook.services.com_hotelsbook_services.exception;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -54,6 +55,13 @@ public class GlobalExceptionHandler {
     public ProblemDetail handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
         String detail = String.format("El parámetro '%s' tiene un valor inválido: %s", ex.getName(), ex.getValue());
         log.warn("MethodArgumentTypeMismatch: {} = {}", ex.getName(), ex.getValue());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
+    }
+
+    @ExceptionHandler(PropertyReferenceException.class)
+    public ProblemDetail handleInvalidPropertyReference(PropertyReferenceException ex) {
+        String detail = String.format("No existe la propiedad '%s' para ordenar los resultados", ex.getPropertyName());
+        log.warn("Propiedad de ordenación inexistente: {}", ex.getPropertyName());
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
     }
 

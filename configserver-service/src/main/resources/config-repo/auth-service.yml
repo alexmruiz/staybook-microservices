@@ -3,7 +3,7 @@ spring:
     host: ${RABBITMQ_HOST:localhost}
     port: ${RABBITMQ_PORT:5672}
     username: ${RABBITMQ_USERNAME:staybook}
-    password: ${RABBITMQ_PASSWORD:staybook-dev}
+    password: ${RABBITMQ_PASSWORD:rabbitmq-local}
     connection-timeout: 2s
   
   data:

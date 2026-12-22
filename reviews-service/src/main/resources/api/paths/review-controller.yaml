@@ -28,18 +28,74 @@ reviews:
     tags:
       - Reseñas
     summary: Obtener todas las reseñas
-    description: Devuelve todas las reseñas registradas. Requiere autenticación.
+    description: Devuelve una página de reseñas ordenada por fecha de creación descendente. Requiere autenticación.
     security:
       - bearerAuth: []
+    parameters:
+      - name: page
+        in: query
+        required: false
+        description: Número de página, empezando por cero
+        schema:
+          type: integer
+          minimum: 0
+          default: 0
+      - name: size
+        in: query
+        required: false
+        description: Número de reseñas por página; se limita a un máximo de 100
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      - name: sort
+        in: query
+        required: false
+        description: Criterio de ordenación. Por defecto, createdAt descendente.
+        style: form
+        explode: true
+        schema:
+          type: array
+          items:
+            type: string
+          default:
+            - createdAt,desc
     responses:
       '200':
-        description: Lista de reseñas obtenida con éxito
+        description: Página de reseñas obtenida con éxito
         content:
           application/json:
             schema:
-              type: array
-              items:
-                $ref: '../components/review-schemas.yaml#/ReviewResponseDto'
+              type: object
+              properties:
+                content:
+                  type: array
+                  items:
+                    $ref: '../components/review-schemas.yaml#/ReviewResponseDto'
+                pageable:
+                  type: object
+                  description: Información de paginación aplicada
+                totalPages:
+                  type: integer
+                totalElements:
+                  type: integer
+                  format: int64
+                last:
+                  type: boolean
+                size:
+                  type: integer
+                number:
+                  type: integer
+                sort:
+                  type: object
+                  description: Información de ordenación aplicada
+                numberOfElements:
+                  type: integer
+                first:
+                  type: boolean
+                empty:
+                  type: boolean
       '401':
         description: Falta un JWT válido
 

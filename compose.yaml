@@ -266,10 +266,13 @@ services:
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
       AUTH_SERVICE_URL: http://auth-service:8083
+      CONFIG_SERVER_URL: http://configserver-service:8888
     depends_on:
       notifications-db:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      configserver-service:
         condition: service_healthy
 
   gateway-service:

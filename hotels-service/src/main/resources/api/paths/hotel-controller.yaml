@@ -23,9 +23,43 @@ hotels:
   get:
     tags:
       - Hoteles
-    summary: Obtener todos los hoteles
-    description: Devuelve una página de hoteles registrados
+    summary: Buscar hoteles
+    description: Devuelve una página de hoteles que coinciden con los filtros opcionales
     parameters:
+      - name: stars
+        in: query
+        description: Número exacto de estrellas (de 1 a 5)
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 5
+      - name: cityId
+        in: query
+        description: Identificador de la ciudad
+        schema:
+          type: integer
+          format: int64
+      - name: amenitiesId
+        in: query
+        description: Identificadores de amenities; el hotel debe tener todos los seleccionados. Repite el parámetro para indicar varios.
+        style: form
+        explode: true
+        schema:
+          type: array
+          items:
+            type: integer
+            format: int64
+      - name: name
+        in: query
+        description: Texto parcial del nombre (búsqueda sin distinguir mayúsculas)
+        schema:
+          type: string
+          maxLength: 50
+      - name: hasSuite
+        in: query
+        description: Si es true, requiere una habitación SUITE; si es false, la excluye
+        schema:
+          type: boolean
       - $ref: '../paths/city-controller.yaml#/PageParam'
       - $ref: '../paths/city-controller.yaml#/SizeParam'
       - $ref: '../paths/city-controller.yaml#/SortParam'

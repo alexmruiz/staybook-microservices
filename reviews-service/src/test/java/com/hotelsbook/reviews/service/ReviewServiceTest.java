@@ -26,6 +26,11 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+
 import com.hotelsbook.reviews.entity.ReviewEntity;
 import com.hotelsbook.reviews.exception.ReviewCreatedException;
 import com.hotelsbook.reviews.exception.ReviewNotFoundException;
@@ -93,17 +98,22 @@ class ReviewServiceTest {
     }
 
     @Test
-    void findAll_ShouldReturnReviewList() {
-
-        when(repository.findAll()).thenReturn(List.of(review));
+    void findAll_ShouldReturnMappedPage() {
+        Pageable pageable = PageRequest.of(1, 2);
+        Page<ReviewEntity> reviewPage = new PageImpl<>(List.of(review), pageable, 5);
+        when(repository.findAll(pageable)).thenReturn(reviewPage);
         when(mapper.toResponseDto(review)).thenReturn(response);
 
-        List<ReviewResponseDto> result = service.findAll();
+        Page<ReviewResponseDto> result = service.findAll(pageable);
 
-        assertTrue(!result.isEmpty());
         assertNotNull(result);
+        assertEquals(List.of(response), result.getContent());
+        assertEquals(1, result.getNumber());
+        assertEquals(2, result.getSize());
+        assertEquals(5, result.getTotalElements());
+        assertEquals(3, result.getTotalPages());
 
-        verify(repository).findAll();
+        verify(repository).findAll(pageable);
         verify(mapper).toResponseDto(review);
     }
 

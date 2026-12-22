@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.hotelsbook.services.com_hotelsbook_services.dto.request.CityRequestDto;
+import com.hotelsbook.services.com_hotelsbook_services.dto.request.HotelFilterRequestDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.request.HotelRequestDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.response.HotelDetailResponseDto;
 import com.hotelsbook.services.com_hotelsbook_services.dto.response.HotelResponseDto;
@@ -25,6 +26,7 @@ import com.hotelsbook.services.com_hotelsbook_services.mapper.RoomTypeMapper;
 import com.hotelsbook.services.com_hotelsbook_services.repository.AmenityRepository;
 import com.hotelsbook.services.com_hotelsbook_services.repository.CityRepository;
 import com.hotelsbook.services.com_hotelsbook_services.repository.HotelRepository;
+import com.hotelsbook.services.com_hotelsbook_services.specification.HotelSpecifications;
 
 /**
  * Servicio encargado de gestionar la lógica de negocio relativa a los hoteles.
@@ -137,6 +139,13 @@ public class HotelService implements CrudService<HotelRequestDto, HotelResponseD
     @Override
     public Page<HotelResponseDto> findAll(Pageable pageable) {
         return repository.findAll(pageable).map(mapper::toResponseDto);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<HotelResponseDto> search(HotelFilterRequestDto filter, Pageable pageable) {
+        return repository
+                .findAll(HotelSpecifications.fromFilter(filter), pageable)
+                .map(mapper::toResponseDto);
     }
 
     /**

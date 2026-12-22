@@ -3,6 +3,8 @@ package com.hotelsbook.services.com_hotelsbook_services.entity;
 import java.util.HashSet;
 import java.util.Set;
 
+import org.hibernate.annotations.BatchSize;
+
 import jakarta.persistence.*;
 
 @Entity
@@ -28,9 +30,11 @@ public class Hotel {
 
     private Integer capacity;
 
+    @BatchSize(size = 50)
     @OneToMany(mappedBy = "hotel", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<RoomType> roomTypes = new HashSet<>();
 
+    @BatchSize(size = 50)
     @ManyToMany
     @JoinTable(name = "hotel_services", joinColumns = @JoinColumn(name = "hotel_id"), inverseJoinColumns = @JoinColumn(name = "service_id"))
     private Set<Amenity> amenities = new HashSet<>();

@@ -22,14 +22,24 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.hotelsbook.reviews.config.PaginationConfig;
 import com.hotelsbook.reviews.dto.request.ReviewRequestDto;
 import com.hotelsbook.reviews.dto.response.ReviewResponseDto;
 import com.hotelsbook.reviews.dto.response.ReviewSummaryResponseDto;
@@ -43,6 +53,7 @@ import com.hotelsbook.reviews.service.ReviewService;
                 "spring.config.import=optional:configserver:",
                 "jwt.secret=test-secret-key-for-controller-tests"
         })
+@Import(PaginationConfig.class)
 class ReviewControllerTest {
 
     @Autowired
@@ -102,16 +113,59 @@ class ReviewControllerTest {
     class FindAllTests {
 
         @Test
-        @DisplayName("Debe retornar HTTP 200 OK con la lista de reseñas")
-        void findAll_ShouldReturnStatus200AndList() throws Exception {
-            when(reviewService.findAll()).thenReturn(List.of(responseDto));
+        @DisplayName("Debe retornar HTTP 200 OK con una página de reseñas")
+        void findAll_ShouldReturnStatus200AndPage() throws Exception {
+            Pageable pageable = PageRequest.of(0, 10);
+            Page<ReviewResponseDto> page = new PageImpl<>(List.of(responseDto), pageable, 1);
+            when(reviewService.findAll(any(Pageable.class))).thenReturn(page);
+
+            mockMvc.perform(get("/api/reviews")
+                    .param("page", "0")
+                    .param("size", "10")
+                    .with(jwt()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content.length()").value(1))
+                    .andExpect(jsonPath("$.content[0].id").value("1"))
+                    .andExpect(jsonPath("$.totalElements").value(1))
+                    .andExpect(jsonPath("$.number").value(0))
+                    .andExpect(jsonPath("$.size").value(10));
+
+            verify(reviewService).findAll(any(Pageable.class));
+        }
+
+        @Test
+        @DisplayName("Debe aplicar los valores por defecto de paginación y orden")
+        void findAll_WithoutPagingParameters_ShouldUseDefaults() throws Exception {
+            Pageable expectedPageable = PageRequest.of(0, 20, Sort.by(Sort.Direction.DESC, "createdAt"));
+            when(reviewService.findAll(any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(responseDto), expectedPageable, 1));
 
             mockMvc.perform(get("/api/reviews").with(jwt()))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.size()").value(1))
-                    .andExpect(jsonPath("$[0].id").value(1));
+                    .andExpect(jsonPath("$.size").value(20))
+                    .andExpect(jsonPath("$.number").value(0));
 
-            verify(reviewService).findAll();
+            ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+            verify(reviewService).findAll(pageableCaptor.capture());
+            assertThat(pageableCaptor.getValue()).isEqualTo(expectedPageable);
+        }
+
+        @Test
+        @DisplayName("Debe limitar a 100 el tamaño de página solicitado")
+        void findAll_WhenRequestedPageSizeExceedsMaximum_ShouldCapPageSize() throws Exception {
+            Pageable cappedPageable = PageRequest.of(0, 100, Sort.by(Sort.Direction.DESC, "createdAt"));
+            when(reviewService.findAll(any(Pageable.class)))
+                    .thenReturn(new PageImpl<>(List.of(responseDto), cappedPageable, 1));
+
+            mockMvc.perform(get("/api/reviews")
+                    .param("size", "101")
+                    .with(jwt()))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.size").value(100));
+
+            ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+            verify(reviewService).findAll(pageableCaptor.capture());
+            assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
         }
     }
 

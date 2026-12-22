@@ -2,6 +2,8 @@ package com.hotelsbook.reviews.service;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
@@ -51,12 +53,12 @@ public class ReviewService {
     }
 
     /**
-     * find all
-     * 
-     * @return List ReviewResponseDto
+     * Find all
+     * @param pageable
+     * @return ReviewResponseDto
      */
-    public List<ReviewResponseDto> findAll() {
-        return reviewRepository.findAll().stream().map(reviewMapper::toResponseDto).toList();
+    public Page<ReviewResponseDto> findAll(Pageable pageable) {
+        return reviewRepository.findAll(pageable).map(reviewMapper::toResponseDto);
     }
 
     /**
