@@ -6,6 +6,10 @@ StayBook modela un flujo de reservas mediante microservicios independientes: cat
 
 > Proyecto de portfolio en evolución. Esta documentación distingue las capacidades implementadas de los aspectos que aún requieren trabajo antes de un despliegue productivo.
 
+## Demo
+
+![Demo de registro](docs/media/register.gif)
+
 ## Funcionalidades
 
 | Servicio | Responsabilidad |
