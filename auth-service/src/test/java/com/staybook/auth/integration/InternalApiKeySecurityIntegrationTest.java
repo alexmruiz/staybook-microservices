@@ -18,6 +18,7 @@ import com.staybook.auth.entity.Auth;
 import com.staybook.auth.enums.TypeRole;
 import com.staybook.auth.publisher.AuthEventPublisher;
 import com.staybook.auth.repository.AuthRepository;
+import com.staybook.auth.repository.VerificationTokenRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -33,6 +34,9 @@ class InternalApiKeySecurityIntegrationTest {
     private AuthRepository authRepository;
 
     @Autowired
+    private VerificationTokenRepository verificationTokenRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @MockitoBean
@@ -42,6 +46,7 @@ class InternalApiKeySecurityIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        verificationTokenRepository.deleteAll();
         authRepository.deleteAll();
 
         Auth user = new Auth();

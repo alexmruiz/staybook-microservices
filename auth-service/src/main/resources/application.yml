@@ -2,4 +2,4 @@ spring:
   application:
     name: auth-service
   config:
-    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"
+    import: "${SPRING_CONFIG_IMPORT:configserver:${CONFIG_SERVER_URL:http://localhost:8888}}"
