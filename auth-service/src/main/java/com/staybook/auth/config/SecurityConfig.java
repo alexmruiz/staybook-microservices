@@ -23,9 +23,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.staybook.auth.filter.InternalApiKeyFilter;
 
 @Configuration
 @EnableWebSecurity
@@ -55,13 +57,16 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, InternalApiKeyFilter internalApiKeyFilter)
+            throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health", "/actuator/health/**",
-                                "/api/auth/**", "/v3/api-docs/**", "/swagger-ui/**", "/api/openapi.yaml")
-                        .permitAll().anyRequest().authenticated())
+                .addFilterBefore(internalApiKeyFilter, BearerTokenAuthenticationFilter.class)
+                .authorizeHttpRequests(
+                        auth -> auth
+                                .requestMatchers("/actuator/health", "/actuator/health/**", "/api/auth/**",
+                                        "/v3/api-docs/**", "/swagger-ui/**", "/api/openapi.yaml")
+                                .permitAll().anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> {
                 }).authenticationEntryPoint((request, response, exception) -> {
                     log.warn("JWT authentication failed. path={}, exception={}", request.getRequestURI(),
