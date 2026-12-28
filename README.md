@@ -13,7 +13,7 @@ StayBook modela un flujo de reservas mediante microservicios independientes: cat
 | **Hotels Service** | Gestiona hoteles, ciudades y servicios; permite buscar hoteles combinando filtros por estrellas, ciudad, comodidades, nombre y disponibilidad de suites. Al seleccionar varias comodidades, exige que el hotel tenga todas; también consulta reseñas para ofrecer detalles y valoraciones agregadas. |
 | **Booking Service** | Consulta disponibilidad y gestiona la creación, consulta, confirmación y cancelación de reservas; usa el JWT para asignar el usuario y filtrar las consultas. |
 | **Reviews Service** | Gestiona reseñas, proporciona consultas por hotel y resúmenes de valoraciones, y permite listar reseñas con paginación. Crear una reseña requiere JWT y su autor se obtiene del claim `userId`; cada usuario puede crear una reseña por hotel. Leer, actualizar y eliminar una reseña por ID y listar todas requiere JWT; actualizar y eliminar requiere además `ROLE_ADMIN`. Las consultas por hotel y sus resúmenes son públicas. |
-| **Auth Service** | Registra usuarios, requiere verificar el correo antes de permitir el inicio de sesión, emite JWT y permite consultar o actualizar el perfil propio. Incluye una consulta interna de resumen de usuario para Notifications. |
+| **Auth Service** | Registra usuarios, requiere verificar el correo antes de permitir el inicio de sesión, emite JWT y permite consultar o actualizar el perfil propio. Incluye una consulta interna de resumen de usuario para Notifications, protegida mediante `X-Internal-Api-Key`. |
 | **Notifications Service** | Consume eventos de verificación de cuenta y de reserva confirmada o cancelada, registra los eventos procesados y envía correos mediante SMTP. |
 | **Gateway Service** | Enruta las solicitudes a los servicios y comprueba los JWT de las rutas protegidas. |
 | **Config Server** | Proporciona configuración externa a los servicios que usan Spring Cloud Config. |
@@ -34,7 +34,7 @@ flowchart LR
     Auth -->|evento auth.verify| Rabbit
     Booking -->|eventos confirmados y cancelados| Rabbit[RabbitMQ]
     Rabbit -->|eventos de Auth y Booking| Notifications[Notifications :8084]
-    Notifications -->|HTTP / OpenFeign: datos del usuario| Auth
+    Notifications -->|HTTP / OpenFeign + X-Internal-Api-Key: datos del usuario| Auth
     Notifications --> NotificationsDB[(notifications_db)]
     Notifications -. correo local .-> Mailpit[Mailpit :8025]
     Auth -. caché de perfiles .-> Redis[(Redis :6379)]
@@ -145,6 +145,8 @@ La forma recomendada para desarrollar un microservicio es ejecutar el código Ja
 
 Auth, Hotels, Booking, Reviews y Gateway importan la configuración del Config Server de forma obligatoria: inicia Config Server antes que esos servicios y configura `CONFIG_SERVER_URL` si no está en `http://localhost:8888`. La configuración de dominio está en `configserver-service/src/main/resources/config-repo/`. Cuando un servicio se ejecuta con Maven en el host, `SPRING_DATASOURCE_URL` debe apuntar a `localhost` y al puerto publicado por Compose; el Compose usa nombres de servicio y puertos internos únicamente para los contenedores. Auth, Hotels, Booking, Reviews y Gateway deben utilizar el mismo `JWT_SECRET` para emitir y validar tokens; Reviews valida la firma HS256 y lee del JWT los claims `userId` y `role`. Consulta la [guía de configuración JWT](./docs/JWT-DEV.md).
 
+Notifications consulta directamente a Auth mediante OpenFeign para obtener los datos del usuario al procesar confirmaciones y cancelaciones de reservas. Envía la cabecera `X-Internal-Api-Key`, y Auth la valida antes de permitir `/internal/users/{userId}`. Configura la misma variable `INTERNAL_API_KEY` en ambos servicios; una clave ausente o incorrecta produce HTTP 401 y el evento de RabbitMQ puede agotar sus reintentos.
+
 Reviews obtiene su URI de MongoDB mediante `SPRING_DATA_MONGODB_URI`. Si ejecutas Reviews con Maven en el host, la URI debe apuntar a `localhost:27017`; dentro de Compose, el host de MongoDB es `reviews-db`. En ambos casos debe ser una URI válida que empiece por `mongodb://` o `mongodb+srv://`.
 
 Auth y Hotels se conectan al Redis local mediante `REDIS_HOST` (por defecto, `localhost`) y `REDIS_PORT` (`6380` cuando Redis se ejecuta con el Compose actual). RabbitMQ usa `localhost:5672` desde los servicios ejecutados con Maven. No expongas estos servicios públicamente ni guardes sus credenciales en el repositorio.
@@ -200,7 +202,7 @@ El archivo [compose.yaml](./compose.yaml) define la infraestructura y, opcionalm
 | Mailpit Web | `8025` | Bandeja local de correos |
 | Redis | `6380` | Caché de ciudades y perfiles |
 
-Para procesar eventos, inicia Notifications además de esta infraestructura y de Booking. Notifications consume la cola `notifications.booking.events`, enlazada al exchange `booking.events.exchange` para las claves `booking.confirmed` y `booking.cancelled`. No expone rutas REST ni se enruta desde Gateway; consulta la [descripción de arquitectura](./docs/architecture.md) y el [contrato de mensajería](./docs/api-end-point.md).
+Para procesar eventos, inicia Notifications además de esta infraestructura y de Booking. Notifications consume la cola `notifications.booking.events`, enlazada al exchange `booking.events.exchange` para las claves `booking.confirmed` y `booking.cancelled`. No expone rutas REST ni se enruta desde Gateway; consulta la [descripción de arquitectura](./docs/architecture.md) y el [contrato de mensajería](./docs/api-end-point.md). La comunicación HTTP de Notifications con Auth requiere que `INTERNAL_API_KEY` esté configurada con el mismo valor en ambos servicios.
 
 Para detener los contenedores sin borrar sus volúmenes:
 

@@ -36,7 +36,7 @@ El gateway enruta las rutas de hoteles, reservas, valoraciones y autenticación 
 
 Notifications no tiene una API pública ni una ruta en el Gateway. Booking publica eventos de confirmación y cancelación en RabbitMQ; Notifications consume las claves `booking.confirmed` y `booking.cancelled` desde la cola durable `notifications.booking.events`. Auth publica el evento `auth.verify` después de confirmar el registro, y Notifications lo consume desde `notifications.auth.events` para enviar el correo de verificación. En ambos flujos registra los identificadores procesados en su propia base de datos. Para los avisos de reservas, además obtiene de Auth el correo y el nombre del usuario antes de preparar el correo.
 
-La integración HTTP con Auth tiene actualmente una limitación de seguridad: Notifications envía `X-Internal-Api-Key`, pero Auth protege `/internal/users/{userId}` con JWT y no valida esa cabecera. Por tanto, la consulta interna no queda autorizada con la configuración actual y la integración no funciona de extremo a extremo hasta resolver el mecanismo de autenticación entre servicios. La infraestructura local se define en [compose.yaml](../compose.yaml).
+La integración HTTP con Auth usa una API key interna: Notifications envía `X-Internal-Api-Key` y Auth la valida en `InternalApiKeyFilter` antes de permitir `/internal/users/{userId}`. Cuando la clave es válida, Auth crea una autenticación prevalidada para Notifications; no se requiere el JWT del usuario. Una clave ausente o inválida responde HTTP 401. La infraestructura local se define en [compose.yaml](../compose.yaml).
 
 ## Servicios y responsabilidades
 

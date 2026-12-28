@@ -3,10 +3,10 @@ internalUser:
     tags:
       - Usuarios
     summary: Obtener resumen interno de usuario
-    description: Endpoint para consultas de otros servicios. No se enruta a través del Gateway y requiere JWT con la configuración de seguridad actual.
+    description: Endpoint para consultas de otros servicios. No se enruta a través del Gateway y requiere la API key interna enviada en la cabecera X-Internal-Api-Key.
     operationId: getUserById
     security:
-      - BearerAuth: []
+      - InternalApiKeyAuth: []
     parameters:
       - name: userId
         in: path
@@ -23,7 +23,7 @@ internalUser:
             schema:
               $ref: '../components/auth-schemas.yaml#/InternalUserResponseDto'
       '401':
-        description: JWT ausente o inválido
+        description: API key interna ausente o inválida
         content:
           application/json:
             schema:
