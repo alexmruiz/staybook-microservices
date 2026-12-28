@@ -5,8 +5,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.staybook.auth.config.TestBeansConfig;
+import com.staybook.auth.config.TestCacheConfig;
+
 @SpringBootTest
-@Import(com.staybook.auth.config.TestBeansConfig.class)
+@Import({ TestBeansConfig.class, TestCacheConfig.class })
 @ActiveProfiles("test")
 class AuthApplicationTests {
 

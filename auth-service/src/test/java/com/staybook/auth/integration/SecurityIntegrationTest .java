@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -15,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.staybook.auth.dto.request.RegisterRequestDto;
+import com.staybook.auth.config.TestCacheConfig;
 import com.staybook.auth.publisher.AuthEventPublisher;
 import com.staybook.auth.repository.AuthRepository;
 import com.staybook.auth.repository.VerificationTokenRepository;
@@ -22,6 +24,7 @@ import com.staybook.auth.repository.VerificationTokenRepository;
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
+@Import(TestCacheConfig.class)
 class SecurityIntegrationTest {
 
     @Autowired

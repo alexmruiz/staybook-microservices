@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.staybook.auth.dto.request.LoginRequestDto;
 import com.staybook.auth.dto.request.RegisterRequestDto;
+import com.staybook.auth.config.TestCacheConfig;
 import com.staybook.auth.entity.Auth;
 import com.staybook.auth.enums.TypeRole;
 import com.staybook.auth.repository.AuthRepository;
@@ -26,7 +27,7 @@ import com.staybook.auth.repository.VerificationTokenRepository;
 import com.staybook.auth.publisher.AuthEventPublisher;
 
 @SpringBootTest
-@Import(com.staybook.auth.config.TestBeansConfig.class)
+@Import({ com.staybook.auth.config.TestBeansConfig.class, TestCacheConfig.class })
 @AutoConfigureMockMvc(addFilters = false)
 @ActiveProfiles("test")
 class AuthIntegrationTest {
