@@ -165,7 +165,7 @@ Una base vacía ejecuta la migración `V1`. Si una base ya tiene un esquema crea
 
 ## Notifications y comunicación con Auth
 
-Notifications usa `AUTH_SERVICE_URL` para localizar Auth (por defecto, `http://localhost:8083`) e `INTERNAL_API_KEY` para enviar `X-Internal-Api-Key`. La clave debe configurarse como variable de entorno y no guardarse en el repositorio. Actualmente Auth no comprueba esa cabecera: su configuración de seguridad exige JWT en `/internal/users/{userId}`. Hasta que ambos servicios acuerden y apliquen un mecanismo compatible, la consulta de usuario de Notifications puede fallar con HTTP 401.
+Notifications usa `AUTH_SERVICE_URL` para localizar Auth (por defecto, `http://localhost:8083`) e `INTERNAL_API_KEY` para enviar `X-Internal-Api-Key`. Auth valida esa cabecera mediante `InternalApiKeyFilter` y crea una autenticación interna para la petición; por tanto, esta llamada no necesita un JWT de usuario. La misma clave debe configurarse como variable de entorno en ambos servicios y no debe guardarse en el repositorio. Si falta o no coincide, Auth responde HTTP 401 y Notifications reintenta el evento RabbitMQ hasta agotar su política de reintentos.
 
 La prueba del cliente Auth utiliza un servidor HTTP local de prueba y no requiere levantar Auth. La prueba de topología RabbitMQ usa Testcontainers y Docker. Para validar el módulo:
 

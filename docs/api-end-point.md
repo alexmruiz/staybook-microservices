@@ -44,9 +44,9 @@ La respuesta es `200` sin cuerpo. El token es de un solo uso y caduca a los 30 m
 
 En local, Notifications construye el enlace con `NOTIFICATIONS_VERIFICATION_URL` (por defecto, `http://localhost:3000/verify-email`) y añade el token como parámetro `token`. Si no hay una aplicación cliente disponible en esa URL, copia el valor de ese parámetro del mensaje en Mailpit y envíalo en la petición anterior. La configuración de RabbitMQ, SMTP y Mailpit se describe en [desarrollo y validación](./development.md).
 
-Las dos rutas de `/api/users/me` requieren un token válido. La ruta interna también exige actualmente JWT porque Auth requiere autenticación para todas las rutas que no estén explícitamente permitidas. Devuelve `id`, `email`, `name` y `surname`, y responde 404 si no existe el identificador.
+Las dos rutas de `/api/users/me` requieren un JWT válido. La ruta interna requiere la cabecera `X-Internal-Api-Key`, que Auth valida para autenticar las llamadas de Notifications. Devuelve `id`, `email`, `name` y `surname`, y responde 404 si no existe el identificador.
 
-Notifications llama directamente a Auth mediante OpenFeign y envía la cabecera `X-Internal-Api-Key`. Auth todavía no valida esa cabecera; por tanto, no sustituye el JWT que exige esta ruta. La autenticación de servicio a servicio queda pendiente y la llamada puede responder 401 con la configuración actual.
+Notifications llama directamente a Auth mediante OpenFeign y envía la cabecera `X-Internal-Api-Key`. La clave debe coincidir con `INTERNAL_API_KEY` en ambos servicios. Auth responde 401 si la cabecera falta o es incorrecta.
 
 ## Hotels Service
 

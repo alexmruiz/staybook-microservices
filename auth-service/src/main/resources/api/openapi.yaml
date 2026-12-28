@@ -57,3 +57,8 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+
+    InternalApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Internal-Api-Key
