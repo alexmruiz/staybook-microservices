@@ -54,6 +54,7 @@ flowchart LR
     Config -. configuración .-> Booking
     Config -. configuración .-> Reviews
     Config -. configuración .-> Gateway
+    Config -. configuración .-> Notifications
 ```
 
 Cada servicio mantiene su propia base de datos: Reviews usa MongoDB y los demás servicios de dominio usan PostgreSQL. Las entidades JPA pertenecen a sus servicios; la comunicación entre ellos se realiza mediante HTTP o mensajería, no mediante acceso compartido a sus bases de datos. Hotels, Booking, Auth y Notifications gestionan sus esquemas PostgreSQL con migraciones Flyway independientes en `src/main/resources/db/migration`; Hibernate usa `ddl-auto=validate` para comprobarlos. En una base vacía se aplica la migración `V1` del servicio. Para una base existente, hay que comprobar que el esquema coincide antes de registrarlo con un baseline, ya que el baseline de versión 1 marca V1 como aplicada sin ejecutar su SQL. Reviews usa MongoDB y no Flyway. Al registrar una cuenta, Auth la deja sin verificar y publica el evento `auth.verify` después de confirmar la transacción. Notifications consume el evento y envía al usuario un enlace de verificación; el inicio de sesión solo funciona tras completar la verificación. Booking también publica eventos de confirmación y cancelación en RabbitMQ, que Notifications procesa para enviar avisos. Booking obtiene del JWT el usuario asociado a las reservas y usa esa identidad para filtrar las consultas.
@@ -89,6 +90,12 @@ El Gateway es el punto de entrada previsto para las API en local. El registro, e
 | Notifications Service | `8084` (sin API pública) | `notifications_db` |
 | Config Server | `8888` | — |
 
+### Actuator
+
+Los servicios publican por HTTP los endpoints `health`, `info` y `metrics` en `/actuator`. Por ejemplo, Hotels ofrece `http://localhost:8080/actuator/health`; los demás puertos son Booking `8082`, Reviews `8081`, Auth `8083`, Notifications `8084`, Gateway `8090` y Config Server `8888`. Gateway expone únicamente `health`; Booking conserva además sus endpoints de circuit breaker (`circuitbreakers` y `circuitbreakerevents`).
+
+`health` no muestra detalles internos. En Auth, Hotels, Booking y Reviews, `info` y `metrics` requieren un JWT válido; `health` se mantiene público para las comprobaciones de disponibilidad. Accede directamente a cada servicio: el Gateway no enruta los endpoints Actuator de los otros servicios. Config Server y Notifications no aplican autenticación JWT a Actuator, así que deben permanecer en redes confiables y no exponerse públicamente.
+
 El detalle de rutas, métodos, autenticación y parámetros está en la [referencia de la API](./docs/api-end-point.md). La arquitectura y las responsabilidades de cada componente se describen en [docs/architecture.md](./docs/architecture.md).
 
 ## Compilar y ejecutar pruebas
@@ -106,7 +113,7 @@ Desde la raíz del repositorio, Maven puede compilar y probar todos los módulos
 mvn -B clean verify
 ```
 
-Como Auth, Hotels, Booking, Reviews y Gateway requieren Config Server al arrancar, mantenlo disponible en `http://localhost:8888` antes de ejecutar pruebas que carguen sus contextos de Spring. Notifications no usa Config Server.
+Como Auth, Hotels, Booking, Reviews, Gateway y Notifications requieren Config Server al arrancar, mantenlo disponible en `http://localhost:8888` antes de ejecutar pruebas que carguen sus contextos de Spring.
 
 Las pruebas de Reviews generan un informe JaCoCo en `reviews-service/target/site/jacoco/`.
 
@@ -147,7 +154,7 @@ La forma recomendada para desarrollar un microservicio es ejecutar el código Ja
    mvn -pl auth-service spring-boot:run
    ```
 
-Auth, Hotels, Booking, Reviews y Gateway importan la configuración del Config Server de forma obligatoria: inicia Config Server antes que esos servicios y configura `CONFIG_SERVER_URL` si no está en `http://localhost:8888`. La configuración de dominio está en `configserver-service/src/main/resources/config-repo/`. Cuando un servicio se ejecuta con Maven en el host, `SPRING_DATASOURCE_URL` debe apuntar a `localhost` y al puerto publicado por Compose; el Compose usa nombres de servicio y puertos internos únicamente para los contenedores. Auth, Hotels, Booking, Reviews y Gateway deben utilizar el mismo `JWT_SECRET` para emitir y validar tokens; Reviews valida la firma HS256 y lee del JWT los claims `userId` y `role`. Consulta la [guía de configuración JWT](./docs/JWT-DEV.md).
+Auth, Hotels, Booking, Reviews, Gateway y Notifications importan la configuración del Config Server de forma obligatoria: inicia Config Server antes que esos servicios y configura `CONFIG_SERVER_URL` si no está en `http://localhost:8888`. La configuración de dominio está en `configserver-service/src/main/resources/config-repo/`. Cuando un servicio se ejecuta con Maven en el host, `SPRING_DATASOURCE_URL` debe apuntar a `localhost` y al puerto publicado por Compose; el Compose usa nombres de servicio y puertos internos únicamente para los contenedores. Auth, Hotels, Booking, Reviews y Gateway deben utilizar el mismo `JWT_SECRET` para emitir y validar tokens; Reviews valida la firma HS256 y lee del JWT los claims `userId` y `role`. Consulta la [guía de configuración JWT](./docs/JWT-DEV.md).
 
 Notifications consulta directamente a Auth mediante OpenFeign para obtener los datos del usuario al procesar confirmaciones y cancelaciones de reservas. Envía la cabecera `X-Internal-Api-Key`, y Auth la valida antes de permitir `/internal/users/{userId}`. Configura la misma variable `INTERNAL_API_KEY` en ambos servicios; una clave ausente o incorrecta produce HTTP 401 y el evento de RabbitMQ puede agotar sus reintentos.
 

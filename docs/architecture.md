@@ -48,7 +48,7 @@ La integración HTTP con Auth usa una API key interna: Notifications envía `X-I
 | **Auth Service** | Gestiona el registro, la verificación del correo, el inicio de sesión y los perfiles de usuario; solo permite autenticar cuentas verificadas y emite JWT. |
 | **Notifications Service** | Consume eventos de verificación de cuenta y de reserva confirmada o cancelada, registra eventos ya procesados y envía correos SMTP. Mantiene su propia base de datos. |
 | **Gateway Service** | Enruta las solicitudes HTTP entrantes hacia las API de los servicios. |
-| **Config Server** | Ofrece configuración externa basada en los archivos de `config-repo`. Auth, Hotels, Booking, Reviews y Gateway lo necesitan al iniciar; Notifications no lo utiliza. |
+| **Config Server** | Ofrece configuración externa basada en los archivos de `config-repo`. Auth, Hotels, Booking, Reviews, Gateway y Notifications lo necesitan al iniciar. |
 
 Las llamadas de Booking a Hotels y Reviews usan clientes HTTP basados en `RestClient`. Hotels consulta Reviews mediante OpenFeign. Notifications consulta el resumen del usuario en Auth mediante OpenFeign; RabbitMQ se usa para los eventos asíncronos de reservas y no sustituye las consultas HTTP que necesitan una respuesta inmediata.
 

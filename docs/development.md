@@ -40,7 +40,7 @@ Al ampliar el manejo de errores:
 
 ## Ejecutar las pruebas
 
-Las pruebas que cargan el contexto de Auth, Hotels, Booking, Reviews o Gateway requieren Config Server disponible en `http://localhost:8888`, igual que la ejecución normal de esos servicios. Inícialo con `mvn -pl configserver-service spring-boot:run` antes de ejecutar los comandos siguientes.
+Las pruebas que cargan el contexto de Auth, Hotels, Booking, Reviews, Gateway o Notifications requieren Config Server disponible en `http://localhost:8888`, igual que la ejecución normal de esos servicios. Inícialo con `mvn -pl configserver-service spring-boot:run` antes de ejecutar los comandos siguientes.
 
 Desde la raíz, se puede validar cada módulo por separado:
 

@@ -1,6 +1,15 @@
 server:
   port: 8888
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: never
+
 spring:
   application:
     name: config-server

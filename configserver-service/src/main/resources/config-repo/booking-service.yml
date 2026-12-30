@@ -67,7 +67,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,circuitbreakers,circuitbreakerevents,metrics
+        include: health,info,circuitbreakers,circuitbreakerevents,metrics
   endpoint:
     health:
       show-details: never
